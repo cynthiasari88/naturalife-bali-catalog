@@ -60,6 +60,7 @@
       { key: "hero_slide_count", type: "seg", label: "Number of slides", show: t => t.show_hero && t.hero_style === "slides", options: opts(["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]) },
       { key: "hero_slide_interval", type: "seg", label: "Change slide every", show: t => t.show_hero && t.hero_style === "slides", options: opts(["4", "4 s"], ["6", "6 s"], ["8", "8 s"], ["10", "10 s"]) },
       { key: "hero_slide_fit", type: "seg", label: "Photo fit", hint: "Use “Show whole image” for banners and promos with text — nothing gets cut off and the hero takes the shape of your image.", show: t => t.show_hero && t.hero_style === "slides", options: opts(["cover", "Fill the hero (may crop edges)"], ["contain", "Show whole image"]) },
+      { key: "hero_banner_size", type: "seg", label: "Banner size", hint: "Your image is resized proportionally to fit — never cropped or stretched. This sets the maximum height on computers (about 340 / 440 / 560 px); phones show it full width.", show: t => t.show_hero && t.hero_style === "slides" && t.hero_slide_fit === "contain", options: opts(["small", "Small"], ["medium", "Medium"], ["large", "Large"]) },
       { key: "hero_slides", type: "slides", label: "Slide photos", show: t => t.show_hero && t.hero_style === "slides" },
       { key: "hero_bg", type: "color", label: "Hero background color", show: t => t.show_hero && t.hero_style === "solid" },
       { key: "hero_image", type: "image", label: "Hero photo", hint: "Landscape JPG, PNG or WebP, ideally 2400 px wide (max 20 MB). Sizes for desktop, tablet and phone are created automatically.", show: t => t.show_hero && t.hero_style === "image" },
@@ -124,7 +125,7 @@
         "<li>JPG, PNG or WebP, up to <b>20 MB</b> each. Use similar brightness on every slide so the headline stays readable.</li>" +
         "<li>The headline sits on the <b>left</b> — keep the main subject in the centre or right, then click the photo to set its focus point.</li>" +
         "<li>Tablet (1600 px) and phone (1080 × 1920 portrait) versions are made automatically.</li>" +
-        "<li><b>Banners with text</b> (promos, prices): choose <b>Show whole image</b>. Any shape works; <b>2400 × 1000 px</b> or <b>2400 × 1350 px</b> is ideal. Upload an extra <b>phone version 1080 × 1350 px</b> (4:5) per slide so the text stays readable on phones.</li></ul></div>" +
+        "<li><b>Banners with text</b> (promos, prices): choose <b>Show whole image</b>. For a wide, elegant banner that fills the page width, design it at <b>2400 × 800 px</b> (3:1). Taller designs (e.g. 16:9) are shown narrower and centred. Add a <b>phone version 1080 × 1350 px</b> (4:5) per slide so the text stays readable on phones.</li></ul></div>" +
         '<div id="ap-slides"></div></div>';
     }
     if (f.type === "code") {

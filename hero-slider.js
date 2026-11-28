@@ -21,8 +21,9 @@
     return '<picture class="hero-slide' + (fit === "cover" && s.sm ? " has-sm" : "") + (i === 0 ? " is-active" : "") + '" data-i="' + i + '" style="--fp:' + s.fx + "% " + s.fy + '%">' +
       (fit === "contain" ? '<span class="hero-slide-bg" aria-hidden="true"></span>' : "") +
       (phone ? '<source media="(max-width: 760px)" ' + a + 'srcset="' + esc(phone) + '">' : "") +
-      (s.md ? '<source media="(max-width: 1280px)" ' + a + 'srcset="' + esc(s.md) + '">' : "") +
-      "<img " + a + 'src="' + esc(s.lg) + '" alt="" decoding="async"' + (i === 0 ? ' fetchpriority="high"' : "") + "></picture>";
+      (fit === "contain" ? "<img " + a + 'srcset="' + esc((s.md ? s.md + " 1600w, " : "") + s.lg + " 2400w") + '" sizes="100vw" ' + a + 'src="' + esc(s.lg) + '" alt="" decoding="async"' + (i === 0 ? ' fetchpriority="high"' : "") + "></picture>" : "") +
+      (fit !== "contain" && s.md ? '<source media="(max-width: 1280px)" ' + a + 'srcset="' + esc(s.md) + '">' : "") +
+      (fit === "contain" ? "" : "<img " + a + 'src="' + esc(s.lg) + '" alt="" decoding="async"' + (i === 0 ? ' fetchpriority="high"' : "") + "></picture>");
   }
 
   function load(i) {
@@ -46,7 +47,10 @@
     if (slides.length > 1 && !reduceMotion && !paused) timer = setInterval(() => show(index + 1), interval);
   }
 
-  /** Whole-image mode: full width, height from the tallest photo currently in use (phone designs included), max 88% of the screen. */
+  /** Whole-image mode: an elegant card that keeps the image's proportions. Desktop height is capped by "Banner size";
+      phones show it full width. The box is sized exactly to the image, so nothing is cropped or stretched. */
+  const BANNER_HEIGHT = { small: 340, medium: 440, large: 560 };
+  let bannerSize = "medium";
   function sizeHero() {
     if (!root || fit !== "contain") return;
     let ratio = 0;
@@ -54,7 +58,17 @@
       if (img.naturalWidth && img.naturalHeight) ratio = Math.max(ratio, img.naturalHeight / img.naturalWidth);
     });
     if (!ratio) ratio = 9 / 16;
-    hero.style.height = Math.round(Math.min(hero.clientWidth * ratio, window.innerHeight * 0.88)) + "px";
+    const phone = window.matchMedia("(max-width: 760px)").matches;
+    const parentW = (hero.parentElement || document.body).clientWidth;
+    const maxW = Math.min(parentW - (phone ? 24 : 48), 1440);
+    let w, h;
+    if (phone) { w = maxW; h = w * ratio; const cap = window.innerHeight * 0.72; if (h > cap) { h = cap; w = h / ratio; } }
+    else { const maxH = Math.min(BANNER_HEIGHT[bannerSize] || 440, window.innerHeight * 0.7); w = Math.min(maxW, maxH / ratio); h = w * ratio; }
+    const W = Math.round(w) + "px", H = Math.round(h) + "px", sizes = (Math.ceil(w / 100) * 100) + "px";
+    if (hero.style.width !== W) hero.style.width = W;
+    if (hero.style.height !== H) hero.style.height = H;
+    // Only touch "sizes" when it really changes: re-setting it makes the browser re-evaluate the image (and fire "load" again).
+    root.querySelectorAll(".hero-slide img").forEach(img => { if (img.getAttribute("sizes") !== sizes) img.setAttribute("sizes", sizes); });
   }
   window.addEventListener("resize", () => sizeHero());
 
@@ -64,18 +78,20 @@
     root = null; slides = []; index = 0;
     hero.classList.remove("has-slides");
     hero.style.removeProperty("height");
+    hero.style.removeProperty("width");
   }
 
   function build(theme) {
     const T = window.NaturalifeTheme;
     const list = theme && theme.hero_style === "slides" && T && T.activeSlides ? T.activeSlides(theme) : [];
-    const sig = JSON.stringify([list, theme && theme.hero_slide_interval, theme && theme.hero_slide_fit]);
+    const sig = JSON.stringify([list, theme && theme.hero_slide_interval, theme && theme.hero_slide_fit, theme && theme.hero_banner_size]);
     if (sig === signature) return; // only rebuild when the slides themselves change (not on every colour tweak)
     signature = sig;
     teardown();
     if (!list.length) return;
     slides = list;
     fit = theme.hero_slide_fit === "contain" ? "contain" : "cover";
+    bannerSize = theme.hero_banner_size || "medium";
     interval = (Number(theme.hero_slide_interval) || 6) * 1000;
     const L = LABELS[lang()];
     root = document.createElement("div");

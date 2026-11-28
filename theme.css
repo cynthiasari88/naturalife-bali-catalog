@@ -165,12 +165,24 @@ html[data-nl-theme][data-hero-style="slides"] .hero{position:relative;isolation:
 /* Hero without text: hidden visually, still readable by search engines and screen readers */
 html[data-nl-theme][data-hide~="herotext"] .hero .hero-copy{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 
-/* Slideshow "Show whole image": the hero follows the image's own proportions, nothing is cropped */
-html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"] .hero{width:100%;aspect-ratio:16/9;min-height:0!important;max-height:88svh;align-content:end}
+/* Slideshow "Show whole image": an elegant, proportional card banner (never cropped, never stretched) */
+html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"] .hero{width:min(100% - 48px,1440px);aspect-ratio:16/9;max-height:440px;min-height:0!important;margin:28px auto 4px;border-radius:18px;overflow:hidden;box-shadow:0 18px 44px rgba(45,35,25,.14),0 2px 6px rgba(45,35,25,.06);align-content:end}
 html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"][data-hide~="herotext"] .hero{padding:0!important}
+html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"][data-banner-size="small"] .hero{max-height:340px}
+html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"][data-banner-size="large"] .hero{max-height:560px}
 html[data-nl-theme][data-slide-fit="contain"] .hero-slide img{position:relative;z-index:1;object-fit:contain;object-position:50% 50%}
-.hero-slide-bg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(28px) brightness(.9);transform:scale(1.08)}
+.hero-slide-bg{position:absolute;inset:-40px;background:center/cover no-repeat;filter:blur(28px) brightness(.95);transform:scale(1.08)}
+/* dots sit below the card so they never cover text printed on the banner */
+html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"] .hero{overflow:visible;margin-bottom:40px}
+html[data-nl-theme][data-slide-fit="contain"] .hero-slides{border-radius:inherit;overflow:visible}
+html[data-nl-theme][data-slide-fit="contain"] .hero-slide-track{border-radius:inherit;overflow:hidden}
+html[data-nl-theme][data-slide-fit="contain"] .hero-dots{bottom:-26px}
+html[data-nl-theme][data-slide-fit="contain"] .hero-dot{background:rgba(40,35,25,.22)}
+html[data-nl-theme][data-slide-fit="contain"] .hero-dot[aria-current="true"]{background:var(--green,#244b3c)}
+html[data-nl-theme][data-slide-fit="contain"] .hero-arrow{width:38px;height:38px;margin-top:-19px}
+html[data-nl-theme][data-slide-fit="contain"] .hero-arrow.prev{left:12px}
+html[data-nl-theme][data-slide-fit="contain"] .hero-arrow.next{right:12px}
 @media(max-width:760px){
-  html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"] .hero{min-height:0!important}
+  html[data-nl-theme][data-hero-style="slides"][data-slide-fit="contain"] .hero{width:calc(100% - 24px);max-height:none;margin:12px auto 0;border-radius:14px;min-height:0!important}
   html[data-nl-theme][data-slide-fit="contain"] .hero-slide-track::after{background:var(--hero-overlay,rgba(0,0,0,.45))}
 }
