@@ -37,7 +37,7 @@
     if (!slides.length) return;
     index = (i + slides.length) % slides.length;
     load(index); load((index + 1) % slides.length);
-    root.querySelectorAll(".hero-slide").forEach(p => p.classList.toggle("is-active", Number(p.dataset.i) === index));
+    root.querySelectorAll(".hero-slide, .hero-backdrop span").forEach(p => p.classList.toggle("is-active", Number(p.dataset.i) === index));
     root.querySelectorAll(".hero-dot").forEach((d, n) => d.setAttribute("aria-current", String(n === index)));
     if (fromUser) restart();
   }
@@ -69,6 +69,14 @@
     if (hero.style.height !== H) hero.style.height = H;
     // Only touch "sizes" when it really changes: re-setting it makes the browser re-evaluate the image (and fire "load" again).
     root.querySelectorAll(".hero-slide img").forEach(img => { if (img.getAttribute("sizes") !== sizes) img.setAttribute("sizes", sizes); });
+    const back = root.querySelector(".hero-backdrop");
+    if (back) {
+      const parent = hero.parentElement || document.body, pr = parent.getBoundingClientRect(), hr = hero.getBoundingClientRect(), cs = getComputedStyle(hero);
+      back.style.left = Math.round(pr.left + parent.clientLeft - hr.left) + "px";
+      back.style.width = parent.clientWidth + "px";
+      back.style.top = -parseFloat(cs.marginTop || 0) + "px";
+      back.style.bottom = -parseFloat(cs.marginBottom || 0) + "px";
+    }
   }
   window.addEventListener("resize", () => sizeHero());
 
@@ -97,7 +105,8 @@
     root = document.createElement("div");
     root.className = "hero-slides";
     root.setAttribute("aria-roledescription", "carousel");
-    root.innerHTML = '<div class="hero-slide-track">' + list.map(pictureHtml).join("") + "</div>" +
+    root.innerHTML = (fit === "contain" ? '<div class="hero-backdrop" aria-hidden="true">' + list.map((_, i) => '<span data-i="' + i + '"' + (i === 0 ? ' class="is-active"' : "") + "></span>").join("") + "</div>" : "") +
+      '<div class="hero-slide-track">' + list.map(pictureHtml).join("") + "</div>" +
       (list.length > 1 ?
         '<button type="button" class="hero-arrow prev" aria-label="' + esc(L[0]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
         '<button type="button" class="hero-arrow next" aria-label="' + esc(L[1]) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
@@ -109,6 +118,8 @@
       const onLoad = () => {
         const bg = img.parentNode.querySelector(".hero-slide-bg");
         if (bg && img.currentSrc) bg.style.backgroundImage = 'url("' + img.currentSrc.replace(/"/g, "%22") + '")';
+        const back = root && root.querySelector('.hero-backdrop span[data-i="' + i + '"]');
+        if (back && img.currentSrc) back.style.backgroundImage = 'url("' + img.currentSrc.replace(/"/g, "%22") + '")';
         sizeHero();
       };
       img.addEventListener("load", onLoad);
