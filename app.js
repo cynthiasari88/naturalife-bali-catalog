@@ -243,6 +243,7 @@ $("#checkout-form").onsubmit = async event => {
     preferred_courier: courierMap[data.get("courier")] || "jne_regular",
     ...(window.NLShipping ? window.NLShipping.payload() : {}),
     ...(window.NLVoucher ? window.NLVoucher.payload() : {}),
+    ...(window.NLMember ? window.NLMember.payload() : {}),
     fulfillment_type: "delivery",
     delivery_instructions: String(data.get("delivery_notes") || "").trim(),
     payment_method: data.get("payment_method") === "QRIS" ? "qris" : "bank_transfer",
