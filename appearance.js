@@ -60,6 +60,7 @@
       { key: "hero_slide_count", type: "seg", label: "Number of slides", show: t => t.show_hero && t.hero_style === "slides", options: opts(["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]) },
       { key: "hero_slide_interval", type: "seg", label: "Change slide every", show: t => t.show_hero && t.hero_style === "slides", options: opts(["4", "4 s"], ["6", "6 s"], ["8", "8 s"], ["10", "10 s"]) },
       { key: "hero_slide_fit", type: "seg", label: "Photo fit", hint: "Use “Show whole image” for banners and promos with text — nothing gets cut off and the hero takes the shape of your image.", show: t => t.show_hero && t.hero_style === "slides", options: opts(["cover", "Fill the hero (may crop edges)"], ["contain", "Show whole image"]) },
+      { key: "hero_slide_size", type: "seg", label: "Slide height", hint: "“Match each image” shows every slide completely on phones, tablets and computers — best for banners with text. For bigger text on phones, add a phone version per slide (1080 × 1350 px).", show: t => t.show_hero && t.hero_style === "slides" && t.hero_slide_fit === "cover", options: opts(["match", "Match each image (nothing cut off)"], ["fixed", "Fixed height (may crop edges)"]) },
       { key: "hero_banner_size", type: "seg", label: "Banner size", hint: "Your image is resized proportionally to fit — never cropped or stretched. This sets the maximum height on computers (about 340 / 440 / 560 px); phones show it full width.", show: t => t.show_hero && t.hero_style === "slides" && t.hero_slide_fit === "contain", options: opts(["small", "Small"], ["medium", "Medium"], ["large", "Large"]) },
       { key: "hero_backdrop", type: "toggle", label: "Blurred background behind the banner", hint: "Fills the full width around the banner with a soft, blurred version of the current slide.", show: t => t.show_hero && t.hero_style === "slides" && t.hero_slide_fit === "contain" },
       { key: "hero_slides", type: "slides", label: "Slide photos", show: t => t.show_hero && t.hero_style === "slides" },
@@ -347,7 +348,7 @@
     const box = $("#ap-slides");
     if (!box || !state) return;
     const list = slideList(), n = Number(state.hero_slide_count) || 3;
-    const sig = JSON.stringify([list.slice(0, n), n, state.hero_slide_fit]);
+    const sig = JSON.stringify([list.slice(0, n), n, state.hero_slide_fit, state.hero_slide_size]);
     if (!force && sig === slidesSig) return;
     slidesSig = sig;
     box.innerHTML = list.slice(0, n).map((sl, i) =>
@@ -360,7 +361,7 @@
       (sl.lg ? '<img src="' + esc(sl.lg) + '" alt="Slide ' + (i + 1) + ' photo"><span class="ap-focus-dot" style="left:' + sl.fx + "%;top:" + sl.fy + '%"></span>' : "<p>No photo yet</p>") + "</div>" +
       '<div class="ap-image-actions"><label class="btn light ap-upload">' + (sl.lg ? "Replace photo" : "Upload photo") + '<input type="file" data-slide-file="' + i + '" accept="image/jpeg,image/png,image/webp" hidden></label>' +
       (sl.lg ? '<button type="button" class="btn light" data-slide-remove="' + i + '">Remove</button>' : "") + "</div>" +
-      (state.hero_slide_fit === "contain" && sl.lg ?
+      ((state.hero_slide_fit === "contain" || state.hero_slide_size !== "fixed") && sl.lg ?
         '<div class="ap-slide-phone"><span>Phone version <em>(optional)</em></span>' +
         (sl.ph ? '<img src="' + esc(sl.ph) + '" alt="Slide ' + (i + 1) + ' phone version">' : "<small>Not set — phones show the full desktop image (smaller).</small>") +
         '<div class="ap-image-actions"><label class="btn light ap-upload">' + (sl.ph ? "Replace" : "Upload phone version") + '<input type="file" data-slide-phone="' + i + '" accept="image/jpeg,image/png,image/webp" hidden></label>' +

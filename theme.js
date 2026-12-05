@@ -46,7 +46,7 @@
     corners: "soft", button_shape: "pill", card_style: "bordered", container: "standard", spacing: "comfortable", sticky_header: true,
     columns_desktop: "4", columns_mobile: "2", image_ratio: "fixed", image_fit: "cover", add_button: "soft",
     show_filters: true, show_search: true, show_descriptions: true, hover_effects: true,
-    show_hero: true, hero_style: "gradient", hero_bg: "#e9eee3", hero_image: "", hero_image_md: "", hero_image_sm: "", hero_focus_x: 50, hero_focus_y: 50, hero_slides: [], hero_slide_count: "3", hero_slide_interval: "6", hero_slide_fit: "cover", hero_banner_size: "medium", hero_backdrop: true, hero_overlay: 45, hero_art: true, hero_text: true,
+    show_hero: true, hero_style: "gradient", hero_bg: "#e9eee3", hero_image: "", hero_image_md: "", hero_image_sm: "", hero_focus_x: 50, hero_focus_y: 50, hero_slides: [], hero_slide_count: "3", hero_slide_interval: "6", hero_slide_fit: "cover", hero_slide_size: "match", hero_banner_size: "medium", hero_backdrop: true, hero_overlay: 45, hero_art: true, hero_text: true,
     show_announcement: true, show_slideshow: true, show_education: true, show_faq: true,
     custom_css: ""
   };
@@ -55,7 +55,7 @@
     text_size: ["standard", "large"], corners: ["square", "soft", "rounded"], button_shape: ["pill", "rounded", "square"],
     card_style: ["bordered", "elevated", "flat"], container: ["narrow", "standard", "full"], spacing: ["compact", "comfortable", "spacious"],
     columns_desktop: ["2", "3", "4", "5"], columns_mobile: ["1", "2"], image_ratio: ["fixed", "square", "portrait", "landscape"],
-    image_fit: ["cover", "contain"], add_button: ["soft", "solid", "outline"], hero_style: ["gradient", "solid", "image", "slides"], hero_slide_count: ["2", "3", "4", "5", "6"], hero_slide_interval: ["4", "6", "8", "10"], hero_slide_fit: ["cover", "contain"], hero_banner_size: ["small", "medium", "large"]
+    image_fit: ["cover", "contain"], add_button: ["soft", "solid", "outline"], hero_style: ["gradient", "solid", "image", "slides"], hero_slide_count: ["2", "3", "4", "5", "6"], hero_slide_interval: ["4", "6", "8", "10"], hero_slide_fit: ["cover", "contain"], hero_slide_size: ["match", "fixed"], hero_banner_size: ["small", "medium", "large"]
   };
   var COLOR_KEYS = ["primary", "accent", "background", "surface", "text", "header_bg", "footer_bg", "footer_text", "announce_bg", "announce_text", "hero_bg"];
   // Keys a preset controls. Everything else (catalog, sections, hero image…) is kept when switching presets.

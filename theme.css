@@ -197,3 +197,17 @@ html[data-nl-theme][data-slide-fit="contain"]:not([data-hide~="backdrop"]) .hero
 html[data-nl-theme][data-slide-fit="contain"]:not([data-hide~="backdrop"]) .hero-dot[aria-current="true"]{background:#fff}
 html[data-nl-theme][data-slide-fit="contain"]:not([data-hide~="backdrop"]) .hero{box-shadow:0 22px 50px rgba(20,15,8,.28),0 3px 8px rgba(20,15,8,.12)}
 @media(prefers-reduced-motion:reduce){.hero-backdrop span{transition:none}}
+
+/* "Fill the hero" on phones & tablets: show the whole slide (the hero follows the image's shape) */
+.hero-slide-bg{display:none}
+html[data-nl-theme][data-slide-fit="contain"] .hero-slide-bg{display:block}
+.hero.hero-fit .hero-slide-bg{display:block}
+.hero.hero-fit .hero-slide img{position:relative;z-index:1;object-fit:contain;object-position:50% 50%}
+.hero.hero-fit .hero-slide-track{overflow:hidden}
+html[data-nl-theme][data-hero-style="slides"] .hero.hero-fit{background:var(--ivory)}
+html[data-nl-theme][data-hide~="herotext"][data-hero-style="slides"] .hero.hero-fit{min-height:0!important;padding:0!important}
+html[data-nl-theme][data-hide~="herotext"] .hero.hero-fit:has(.hero-dots) .hero-slide-track{bottom:30px}
+html[data-nl-theme][data-hide~="herotext"] .hero.hero-fit .hero-slide-track::after{background:var(--hero-overlay,rgba(0,0,0,.45))}
+html[data-nl-theme][data-hide~="herotext"] .hero.hero-fit .hero-dots{bottom:10px}
+html[data-nl-theme][data-hide~="herotext"] .hero.hero-fit .hero-dot{background:rgba(40,35,25,.22)}
+html[data-nl-theme][data-hide~="herotext"] .hero.hero-fit .hero-dot[aria-current="true"]{background:var(--green,#244b3c)}

@@ -12,14 +12,15 @@
   const lang = () => { const v = (document.getElementById("language") || {}).value; return LABELS[v] ? v : "en"; };
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  let fit = "cover";
+  let fit = "cover", mobileWhole = true;
+  const SMALL = "(max-width: 1024px)";
   function pictureHtml(s, i) {
     const lazy = i > 1; // first two load right away; the rest just before they appear
     const a = lazy ? "data-" : "";
-    // "cover": phones get the 9:16 crop. "contain" (whole image): phones get the optional phone design, else the tablet size.
-    const phone = fit === "contain" ? (s.ph || s.md) : s.sm;
-    return '<picture class="hero-slide' + (fit === "cover" && s.sm ? " has-sm" : "") + (i === 0 ? " is-active" : "") + '" data-i="' + i + '" style="--fp:' + s.fx + "% " + s.fy + '%">' +
-      (fit === "contain" ? '<span class="hero-slide-bg" aria-hidden="true"></span>' : "") +
+    // Phones show the whole image (the optional phone design, else the tablet size). Only "Fill" + "Fill the screen" uses the 9:16 crop.
+    const phone = fit === "contain" || mobileWhole ? (s.ph || s.md || s.lg) : s.sm;
+    return '<picture class="hero-slide' + (fit === "cover" && !mobileWhole && s.sm ? " has-sm" : "") + (i === 0 ? " is-active" : "") + '" data-i="' + i + '" style="--fp:' + s.fx + "% " + s.fy + '%">' +
+      '<span class="hero-slide-bg" aria-hidden="true"></span>' +
       (phone ? '<source media="(max-width: 760px)" ' + a + 'srcset="' + esc(phone) + '">' : "") +
       (fit === "contain" ? "<img " + a + 'srcset="' + esc((s.md ? s.md + " 1600w, " : "") + s.lg + " 2400w") + '" sizes="100vw" ' + a + 'src="' + esc(s.lg) + '" alt="" decoding="async"' + (i === 0 ? ' fetchpriority="high"' : "") + "></picture>" : "") +
       (fit !== "contain" && s.md ? '<source media="(max-width: 1280px)" ' + a + 'srcset="' + esc(s.md) + '">' : "") +
@@ -51,7 +52,27 @@
       phones show it full width. The box is sized exactly to the image, so nothing is cropped or stretched. */
   const BANNER_HEIGHT = { small: 340, medium: 440, large: 560 };
   let bannerSize = "medium";
+  /** "Fill" mode with "Match each image": the hero takes the shape of the slides, so nothing is cropped.
+      Phones & tablets always; computers when the headline overlay is off (it needs its own space). */
+  function fitSmall() {
+    const small = window.matchMedia(SMALL).matches;
+    const textShown = !/\bherotext\b/.test(document.documentElement.getAttribute("data-hide") || "");
+    const on = !!root && fit === "cover" && mobileWhole && (small || !textShown);
+    hero.classList.toggle("hero-fit", on);
+    if (!on) { if (fit !== "contain") hero.style.removeProperty("height"); return; }
+    let ratio = 0;
+    root.querySelectorAll(".hero-slide img").forEach(img => {
+      if (img.naturalWidth && img.naturalHeight) ratio = Math.max(ratio, img.naturalHeight / img.naturalWidth);
+    });
+    if (!ratio) ratio = 9 / 16;
+    const imgH = Math.min(hero.clientWidth * ratio, small ? window.innerHeight * 0.85 : Math.min(720, window.innerHeight * 0.8));
+    // Room under the picture for the slide dots, so they never cover text printed on the banner.
+    const H = Math.round(imgH + (slides.length > 1 ? 30 : 0)) + "px";
+    if (textShown) hero.style.removeProperty("height"); else if (hero.style.height !== H) hero.style.height = H;
+  }
+
   function sizeHero() {
+    fitSmall();
     if (!root || fit !== "contain") return;
     let ratio = 0;
     root.querySelectorAll(".hero-slide img").forEach(img => {
@@ -87,18 +108,20 @@
     hero.classList.remove("has-slides");
     hero.style.removeProperty("height");
     hero.style.removeProperty("width");
+    hero.classList.remove("hero-fit");
   }
 
   function build(theme) {
     const T = window.NaturalifeTheme;
     const list = theme && theme.hero_style === "slides" && T && T.activeSlides ? T.activeSlides(theme) : [];
-    const sig = JSON.stringify([list, theme && theme.hero_slide_interval, theme && theme.hero_slide_fit, theme && theme.hero_banner_size]);
+    const sig = JSON.stringify([list, theme && theme.hero_slide_interval, theme && theme.hero_slide_fit, theme && theme.hero_banner_size, theme && theme.hero_slide_size, document.documentElement.getAttribute("data-hide")]);
     if (sig === signature) return; // only rebuild when the slides themselves change (not on every colour tweak)
     signature = sig;
     teardown();
     if (!list.length) return;
     slides = list;
     fit = theme.hero_slide_fit === "contain" ? "contain" : "cover";
+    mobileWhole = theme.hero_slide_size !== "fixed";
     bannerSize = theme.hero_banner_size || "medium";
     interval = (Number(theme.hero_slide_interval) || 6) * 1000;
     const L = LABELS[lang()];
