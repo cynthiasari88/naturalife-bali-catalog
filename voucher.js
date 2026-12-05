@@ -1,92 +1,85 @@
-/* Naturalife Bali — voucher code at checkout (10% off products, unique per order, single use).
-   The code is checked by the server now and checked again when the order is placed. */
+/* Naturalife Bali — Member Exclusives at checkout (no codes to type).
+   Members only, on the products total before shipping:
+     5% OFF from Rp 90.000 · 10% OFF from Rp 200.000 · 15% OFF from Rp 500.000
+     + Rp 2.000 off shipping per transaction (never more than the shipping fee).
+   Guests: no additional discount. The server applies the same rules again when the order is placed. */
 (() => {
   "use strict";
+  const TIERS = [[500000, 15], [200000, 10], [90000, 5]]; // highest first — keep in sync with the server (index.ts)
+  const SHIP_DISCOUNT = 2000;
   const form = document.getElementById("checkout-form");
   const box = form && form.querySelector("[data-voucher]");
-  if (!form || !box) return;
-  const ENDPOINT = typeof ORDER_ENDPOINT !== "undefined" ? ORDER_ENDPOINT : "";
-  const KEY = typeof SUPABASE_ANON_KEY !== "undefined" ? SUPABASE_ANON_KEY : "";
 
   const COPY = {
-    en: { label: "Voucher code", optional: "optional", apply: "Apply", remove: "Remove", checking: "Checking…", applied: "{p}% discount applied", invalid: "This voucher code is not valid.", not_active: "This voucher becomes active once the order it came from is paid.", used: "This voucher has already been used.", unavailable: "Vouchers can’t be checked right now. Please try again.", discount: "Voucher discount", members_only: "Vouchers are for members. Please sign in first.", not_yours: "This welcome voucher belongs to another member.", locked: "Vouchers are for members only.", signin: "Sign in", join: "Join free" },
-    id: { label: "Kode voucher", optional: "opsional", apply: "Pakai", remove: "Hapus", checking: "Memeriksa…", applied: "Diskon {p}% berhasil dipakai", invalid: "Kode voucher tidak valid.", not_active: "Voucher ini aktif setelah pesanan asalnya lunas.", used: "Voucher ini sudah pernah dipakai.", unavailable: "Voucher belum bisa diperiksa. Silakan coba lagi.", discount: "Diskon voucher", members_only: "Voucher hanya untuk member. Silakan masuk dulu.", not_yours: "Voucher selamat datang ini milik member lain.", locked: "Voucher hanya untuk member.", signin: "Masuk", join: "Daftar gratis" },
-    ru: { label: "Промокод", optional: "необязательно", apply: "Применить", remove: "Удалить", checking: "Проверяем…", applied: "Скидка {p}% применена", invalid: "Промокод недействителен.", not_active: "Промокод активируется после оплаты заказа, к которому он выдан.", used: "Этот промокод уже использован.", unavailable: "Сейчас не удаётся проверить промокод. Попробуйте ещё раз.", discount: "Скидка по промокоду", members_only: "Промокоды — только для участников. Пожалуйста, войдите.", not_yours: "Этот приветственный промокод принадлежит другому участнику.", locked: "Промокоды — только для участников.", signin: "Войти", join: "Вступить бесплатно" }
+    en: { title: "Member Exclusives", discount: "Member discount", ship: "Member shipping discount", applied: "{p}% member discount applied", shipApplied: "Rp 2.000 off shipping", next: "Add {amt} more to get {p}% off", first: "Spend {amt} more to unlock 5% off", min: "min.", locked: "Members get 5–15% off + Rp 2.000 off shipping. Non-members: no additional discount.", signin: "Sign in", join: "Join free", shipLater: "Rp 2.000 member discount is taken off the delivery fee when admin confirms it." },
+    id: { title: "Member Exclusives", discount: "Diskon member", ship: "Potongan ongkir member", applied: "Diskon member {p}% terpakai", shipApplied: "Potongan ongkir Rp 2.000", next: "Tambah {amt} lagi untuk diskon {p}%", first: "Belanja {amt} lagi untuk diskon 5%", min: "min.", locked: "Member dapat diskon 5–15% + potongan ongkir Rp 2.000. Non-member: tanpa diskon tambahan.", signin: "Masuk", join: "Daftar gratis", shipLater: "Potongan ongkir member Rp 2.000 dipotong dari ongkir saat admin mengonfirmasinya." },
+    ru: { title: "Скидки участника", discount: "Скидка участника", ship: "Скидка участника на доставку", applied: "Скидка участника {p}% применена", shipApplied: "Rp 2.000 скидки на доставку", next: "Добавьте ещё {amt}, чтобы получить {p}%", first: "Добавьте ещё {amt}, чтобы получить 5%", min: "от", locked: "Участники получают 5–15% + Rp 2.000 скидки на доставку. Без членства — без дополнительной скидки.", signin: "Войти", join: "Вступить бесплатно", shipLater: "Скидка Rp 2.000 вычитается из стоимости доставки, когда её подтвердит администратор." }
   };
-  let lang = (document.getElementById("language") || {}).value || "en";
-  const c = (k, p) => String((COPY[lang] || COPY.en)[k]).replace("{p}", p ?? "");
-  const input = box.querySelector("input"), btn = box.querySelector("[data-voucher-btn]"), msg = box.querySelector("[data-voucher-msg]");
-  let state = { status: "none", code: "", percent: 0, reason: "" }; // none | checking | applied | error
-
-  const lockBox = document.createElement("div");
-  lockBox.className = "voucher-locked"; lockBox.hidden = true;
-  box.appendChild(lockBox);
+  const langSel = document.getElementById("language");
+  const lang = () => (langSel && COPY[langSel.value] ? langSel.value : "en");
+  const c = (k, v = {}) => String((COPY[lang()] || COPY.en)[k] ?? COPY.en[k]).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
+  const rp = n => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   const isMember = () => !!(window.NLMember && window.NLMember.get());
-  function renderLock() {
-    const member = isMember();
-    box.querySelector(".voucher-row").hidden = !member;
-    lockBox.hidden = member;
-    if (!member) lockBox.innerHTML = "<span>🔒 " + c("locked") + '</span><button type="button" data-member-open="signin">' + c("signin") + '</button><button type="button" data-member-open="signup">' + c("join") + "</button>";
-  }
-  lockBox.addEventListener("click", e => { const b = e.target.closest("[data-member-open]"); if (b && window.NLMember) window.NLMember.open(b.dataset.memberOpen); });
 
-  /** Members: apply their welcome voucher automatically (quietly skipped if it was already used). */
-  let autoTried = "";
-  async function autoWelcome() {
-    const code = window.NLMember && window.NLMember.welcome && window.NLMember.welcome();
-    if (!code || !isMember() || state.status !== "none" || autoTried === code) return;
-    autoTried = code;
-    input.value = code;
-    await apply(true);
+  const tierFor = subtotal => (isMember() ? (TIERS.find(([min]) => subtotal >= min) || [0, 0])[1] : 0);
+  const discount = subtotal => { const s = Number(subtotal) || 0, p = tierFor(s); return p ? Math.round(s * p / 100) : 0; };
+  const shippingDiscount = fee => (isMember() && Number(fee) > 0 ? Math.min(SHIP_DISCOUNT, Number(fee)) : 0);
+
+  /** Products total of the current cart (same numbers the checkout shows). */
+  function cartSubtotal() {
+    const list = typeof products !== "undefined" && Array.isArray(products) ? products : [];
+    const cartObj = typeof cart === "object" && cart ? cart : {};
+    return Object.entries(cartObj).reduce((sum, [id, q]) => {
+      const p = list.find(x => String(x.id) === String(id));
+      return sum + (p && q > 0 ? (Number(p.price) || 0) * q : 0);
+    }, 0);
   }
 
   function render() {
-    renderLock();
-    box.querySelector("[data-voucher-label]").textContent = c("label");
-    box.querySelector("[data-voucher-optional]").textContent = c("optional");
-    btn.textContent = state.status === "applied" ? c("remove") : state.status === "checking" ? c("checking") : c("apply");
-    btn.disabled = state.status === "checking";
-    input.readOnly = state.status === "applied";
-    box.classList.toggle("is-applied", state.status === "applied");
-    box.classList.toggle("is-error", state.status === "error");
-    msg.textContent = state.status === "applied" ? "✓ " + c("applied", state.percent) : state.status === "error" ? c(state.reason) : "";
+    if (!box) return;
+    const sub = cartSubtotal(), member = isMember(), p = tierFor(sub);
+    box.classList.add("member-deals");
+    box.classList.toggle("is-applied", member && p > 0);
+    if (!member) {
+      box.innerHTML = '<div class="voucher-locked"><span>🔒 ' + esc(c("locked")) + '</span><span class="voucher-locked-actions"><button type="button" data-member-open="signin">' + esc(c("signin")) +
+        '</button><button type="button" data-member-open="signup">' + esc(c("join")) + "</button></span></div>";
+    } else {
+      const up = TIERS.slice().reverse().find(([min]) => sub < min); // next tier to reach
+      const tips = p ? "✓ " + c("applied", { p }) : "";
+      const nudge = up ? c(p ? "next" : "first", { amt: rp(up[0] - sub), p: up[1] }) : "";
+      box.innerHTML = '<div class="deal-head"><strong>' + esc(c("title")) + "</strong></div>" +
+        '<ul class="deal-tiers">' + TIERS.slice().reverse().map(([min, pct]) =>
+          '<li class="' + (pct === p ? "on" : sub >= min ? "passed" : "") + '"><b>' + pct + "%</b><span>" + esc(c("min")) + " " + rp(min) + "</span></li>").join("") +
+        '<li class="on"><b>−' + rp(SHIP_DISCOUNT).replace("Rp ", "") + "</b><span>" + esc(c("shipApplied")) + "</span></li></ul>" +
+        '<small class="voucher-msg" aria-live="polite">' + esc(tips) + (tips && nudge ? " · " : "") + (nudge ? '<span class="deal-nudge">' + esc(nudge) + "</span>" : "") + "</small>";
+    }
     form.dispatchEvent(new CustomEvent("nl-voucher-change"));
   }
 
-  async function apply(quiet) {
-    const code = input.value.trim().toUpperCase().replace(/\s+/g, "");
-    if (!code) return;
-    input.value = code;
-    state = { status: "checking", code, percent: 0, reason: "" }; render();
-    try {
-      const r = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY }, body: JSON.stringify({ action: "voucher", code, ...(window.NLMember ? window.NLMember.payload() : {}) }) });
-      const body = await r.json().catch(() => ({}));
-      if (body.ok) state = { status: "applied", code: body.code, percent: Number(body.percent) || 0, reason: "" };
-      else if (quiet) { state = { status: "none", code: "", percent: 0, reason: "" }; input.value = ""; }
-      else state = { status: "error", code, percent: 0, reason: COPY.en[body.reason] ? body.reason : "unavailable" };
-    } catch (e) {
-      state = { status: "error", code, percent: 0, reason: "unavailable" };
-    }
-    render();
+  if (box) {
+    box.addEventListener("click", e => { const b = e.target.closest("[data-member-open]"); if (b && window.NLMember) window.NLMember.open(b.dataset.memberOpen); });
+    document.addEventListener("nl-member", render);
+    const checkoutBtn = document.getElementById("checkout-button");
+    if (checkoutBtn) checkoutBtn.addEventListener("click", () => setTimeout(render, 80));
+    document.addEventListener("click", e => { if (e.target.closest("[data-qty],[data-add],[data-remove],.qty-button,.add-button")) setTimeout(render, 50); });
+    if (langSel) langSel.addEventListener("change", render);
   }
-  function clear() { state = { status: "none", code: "", percent: 0, reason: "" }; input.value = ""; render(); }
-
-  btn.addEventListener("click", () => (state.status === "applied" ? clear() : apply()));
-  input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (state.status !== "applied") apply(); } });
-  input.addEventListener("input", () => { if (state.status === "error") { state.status = "none"; render(); } });
-  form.addEventListener("reset", () => setTimeout(clear, 0));
-  document.addEventListener("nl-member", () => { if (!isMember()) { autoTried = ""; clear(); } else { render(); autoWelcome(); } });
-  const checkoutBtn = document.getElementById("checkout-button");
-  if (checkoutBtn) checkoutBtn.addEventListener("click", () => setTimeout(autoWelcome, 120));
-  const langSel = document.getElementById("language");
-  if (langSel) langSel.addEventListener("change", e => { lang = COPY[e.target.value] ? e.target.value : "en"; render(); });
 
   window.NLVoucher = {
-    /** Discount in rupiah for a products subtotal (0 when no voucher is applied). */
-    discount: subtotal => (state.status === "applied" ? Math.round((Number(subtotal) || 0) * state.percent / 100) : 0),
-    info: () => (state.status === "applied" ? { code: state.code, percent: state.percent } : null),
-    label: () => c("discount"),
-    payload: () => (state.status === "applied" ? { voucher_code: state.code, ...(window.NLMember ? window.NLMember.payload() : {}) } : {})
+    /** Member discount in rupiah for a products subtotal (0 for guests or below Rp 90.000). */
+    discount,
+    /** Member shipping discount for a known shipping fee (0 for guests or when the fee is unknown). */
+    shippingDiscount,
+    percent: subtotal => tierFor(Number(subtotal) || 0),
+    info: subtotal => { const p = tierFor(Number(subtotal ?? cartSubtotal()) || 0); return p ? { percent: p, code: p + "%" } : null; },
+    label: subtotal => c("discount") + (subtotal !== undefined && tierFor(Number(subtotal) || 0) ? " (" + tierFor(Number(subtotal) || 0) + "%)" : ""),
+    shipLabel: () => c("ship"),
+    shipLaterNote: () => (isMember() ? c("shipLater") : ""),
+    isMember,
+    refresh: render,
+    /** No codes any more: the member ticket (sent by member.js) is all the server needs. */
+    payload: () => ({})
   };
   render();
 })();

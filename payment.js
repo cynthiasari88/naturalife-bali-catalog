@@ -27,7 +27,8 @@
       return { name: p.name || "Item", qty, line_total: (Number(p.price) || 0) * qty };
     });
   }
-  const amountDue = o => o.subtotal - (o.discount || 0) + (o.feeKnown ? o.fee : 0);
+  /** Same formula as the checkout, the server and the invoice: products − member discount + (shipping − member shipping discount). */
+  const amountDue = o => o.subtotal - (o.discount || 0) + (o.feeKnown ? Math.max(0, o.fee - (o.shipDisc || 0)) : 0);
 
   function head(L, eyebrow, title) {
     return '<div class="drawer-heading pay-head"><div><p class="eyebrow">' + e(eyebrow) + "</p><h2>" + e(title) + "</h2></div>" +
@@ -38,10 +39,11 @@
     return '<div class="pay-card"><h3>' + e(P.t(L, "summary")) + "</h3>" +
       '<ul class="pay-items">' + o.items.map(i => "<li><span>" + e(i.name) + " × " + i.qty + "</span><span>" + e(P.money(i.line_total)) + "</span></li>").join("") + "</ul>" +
       '<div class="pay-line"><span>' + e(P.t(L, "subtotal")) + "</span><span>" + e(P.money(o.subtotal)) + "</span></div>" +
-      (o.discount ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "voucherDiscount")) + " (" + e(o.voucher) + ")</span><span>−" + e(P.money(o.discount)) + "</span></div>" : "") +
+      (o.discount ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "voucherDiscount")) + (o.percent ? " (" + o.percent + "%)" : "") + "</span><span>−" + e(P.money(o.discount)) + "</span></div>" : "") +
       '<div class="pay-line"><span>' + e(P.t(L, "shipping")) + (o.courier ? " · " + e(o.courier) : "") + "</span><span>" + (o.feeKnown ? e(P.money(o.fee)) : e(P.t(L, "shippingPending"))) + "</span></div>" +
-      '<div class="pay-line pay-total"><span>' + e(P.t(L, o.feeKnown ? "total" : "productsOnly")) + "</span><strong>" + e(P.money(amountDue(o))) + "</strong></div>" +
-      (o.feeKnown ? "" : '<p class="pay-note warn">' + e(P.t(L, "feeLaterNote", { courier: o.courier || "" })) + "</p>") + "</div>";
+      (o.feeKnown && o.shipDisc ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "memberShip")) + "</span><span>−" + e(P.money(Math.min(o.shipDisc, o.fee))) + "</span></div>" : "") +
+      '<div class="pay-line pay-total"><span>' + e(P.t(L, "total")) + "</span><strong>" + e(P.money(amountDue(o))) + "</strong></div>" +
+      (o.feeKnown ? "" : '<p class="pay-note warn">' + e(P.t(L, "feeLaterNote", { courier: o.courier || "" })) + (o.shipDisc ? " " + e(P.t(L, "memberShipLater")) : "") + "</p>") + "</div>";
   }
 
   function render() {
@@ -87,7 +89,8 @@
       const result = await window.NLCheckout.send({ ...o.payload, payment_method: o.method, payment_confirmed: true, reported_amount: amountDue(o), proof });
       o.result = result;
       if (typeof result.delivery_fee === "number" && result.shipping_confirmed) { o.fee = result.delivery_fee; o.feeKnown = true; }
-      if (typeof result.discount === "number") { o.discount = result.discount; if (!result.discount) o.voucher = ""; }
+      if (typeof result.discount === "number") { o.discount = result.discount; o.percent = Number(result.discount_percent) || 0; }
+      if (typeof result.shipping_discount === "number") o.shipDisc = result.shipping_discount;
       o.stage = "done";
     } catch (err) {
       console.error(err);
@@ -111,9 +114,10 @@
       const courier = chosen ? ((chosen.closest("label").querySelector("strong") || {}).textContent || "") : "";
       const items = snapshotItems();
       const sub = items.reduce((sum, i) => sum + i.line_total, 0);
-      const v = window.NLVoucher ? window.NLVoucher.info() : null;
+      const V = window.NLVoucher, member = !!(V && V.isMember && V.isMember());
       current = {
-        discount: v ? window.NLVoucher.discount(sub) : 0, voucher: v ? v.code : "",
+        discount: V ? V.discount(sub) : 0, percent: V && V.percent ? V.percent(sub) : 0,
+        shipDisc: member ? 2000 : 0, // taken off the shipping fee (never more than the fee)
         payload, items, courier,
         subtotal: items.reduce((sum, i) => sum + i.line_total, 0),
         fee: ship ? Number(ship.price) || 0 : 0, feeKnown: !!ship,

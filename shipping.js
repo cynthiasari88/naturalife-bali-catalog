@@ -98,17 +98,23 @@
       if (o) feeRow.querySelector("[data-ship-fee]").textContent = o.live ? fmt(o.live.price) : c("pending");
       feeRow.querySelector("[data-ship-fee-label]").textContent = c("fee");
     }
-    const disc = window.NLVoucher ? window.NLVoucher.discount(subtotal()) : 0;
+    const V = window.NLVoucher, sub = subtotal(), live = !!(o && o.live);
+    const disc = V ? V.discount(sub) : 0;
+    const shipDisc = V && V.shippingDiscount && live ? V.shippingDiscount(o.live.price) : 0;
     const discRow = form.querySelector("[data-discount-row]");
     if (discRow) {
       discRow.hidden = !disc;
-      if (disc) { const v = window.NLVoucher.info(); discRow.querySelector("[data-discount-label]").textContent = window.NLVoucher.label() + " (" + v.code + ")"; discRow.querySelector("[data-discount]").textContent = "−" + fmt(disc); }
+      if (disc) { discRow.querySelector("[data-discount-label]").textContent = V.label(sub); discRow.querySelector("[data-discount]").textContent = "−" + fmt(disc); }
+    }
+    const shipDiscRow = form.querySelector("[data-ship-disc-row]");
+    if (shipDiscRow) {
+      shipDiscRow.hidden = !shipDisc;
+      if (shipDisc) { shipDiscRow.querySelector("[data-ship-disc-label]").textContent = V.shipLabel(); shipDiscRow.querySelector("[data-ship-disc]").textContent = "−" + fmt(shipDisc); }
     }
     if (totalRow) {
-      const live = !!(o && o.live);
       totalRow.hidden = !(live || disc);
-      totalRow.querySelector("[data-ship-total]").textContent = fmt(subtotal() - disc + (live ? o.live.price : 0));
-      totalRow.querySelector("[data-ship-total-label]").textContent = live ? c("total") : c("totalNoShip");
+      totalRow.querySelector("[data-ship-total]").textContent = fmt(sub - disc + (live ? Math.max(0, o.live.price - shipDisc) : 0));
+      totalRow.querySelector("[data-ship-total-label]").textContent = c("total");
     }
     if (liveNote) { liveNote.textContent = c("liveNote"); liveNote.hidden = !(o && o.live); }
     if (manualNote) manualNote.hidden = !!(o && o.live);

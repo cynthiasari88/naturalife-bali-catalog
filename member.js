@@ -1,6 +1,7 @@
 /* Naturalife Bali — membership.
    First visit: welcome pop-up (Guest / Membership). Members sign up or sign in; the server returns a signed member
-   ticket (no database session in the browser). Vouchers at checkout are for members only. */
+   ticket (no database session in the browser). Member Exclusives: 5% / 10% / 15% off products from Rp 90.000 / 200.000 / 500.000
+   + Rp 2.000 off shipping, applied automatically at checkout. Guests get no additional discount. */
 (() => {
   "use strict";
   const ENDPOINT = "https://fvxbssqitctrdmxysiqb.supabase.co/functions/v1/submit-store-order";
@@ -10,18 +11,18 @@
   const COPY = {
     en: {
       welcome: "Welcome to Naturalife Bali", intro: "Natural ingredients for everyday cooking, baking and better living — delivered across Bali and Indonesia.",
-      how: "How would you like to shop?", guest: "Continue as guest", guestNote: "Shop without an account. Vouchers are for members only.",
-      member: "Become a member", memberNote: "Free to join — get a 5% welcome voucher.", haveAccount: "Already a member?", signIn: "Sign in",
-      signupTitle: "Become a member", signupIntro: "Join Naturalife Bali for free and get a 5% welcome voucher for your first order.",
+      how: "How would you like to shop?", guest: "Continue as guest", guestNote: "Shop without an account. No additional discount.",
+      member: "Become a member", memberNote: "Free to join — 5–15% off + Rp 2.000 off shipping.", haveAccount: "Already a member?", signIn: "Sign in",
+      signupTitle: "Become a member", signupIntro: "Join Naturalife Bali for free and enjoy Member Exclusives on every order.",
       name: "Full name", namePh: "How shall we greet you?", maps: "Your location on Google Maps", mapsPh: "https://maps.app.goo.gl/…",
       mapsHint: "Open Google Maps, find your home, tap Share → Copy link, and paste it here.", detail: "House / villa number, building name", detailPh: "e.g. Villa Kenanga No. 7", optional: "optional",
       whatsapp: "WhatsApp number", whatsappPh: "+62 812 3456 7890", email: "Email", emailPh: "you@example.com",
       password: "Password", passwordPh: "At least 8 characters", password2: "Confirm password", password2Ph: "Type your password again",
-      signUp: "Sign up", signUpNote: "Get your 5% welcome voucher right away.", back: "← Back", working: "Please wait…",
-      signinTitle: "Welcome back", signinIntro: "Sign in to use your member vouchers.", forgot: "Forgot your password? Message us on WhatsApp.", newHere: "New here?",
-      thanksTitle: "Thank you for being our loyal member.", thanksText: "Now you can use the 5% discount.", codeLabel: "Your welcome voucher",
-      codeNote: "It’s applied automatically at checkout — one use, no expiry.", shop: "Start shopping", copy: "Copy", copied: "Copied",
-      backTitle: "Welcome back, {name}!", backText: "Your member vouchers are ready to use at checkout.", cont: "Continue shopping",
+      signUp: "Sign up", signUpNote: "Member discounts apply automatically at checkout.", back: "← Back", working: "Please wait…",
+      signinTitle: "Welcome back", signinIntro: "Sign in to get your member discounts.", forgot: "Forgot your password? Message us on WhatsApp.", newHere: "New here?",
+      thanksTitle: "Thank you for being our loyal member.", thanksText: "Now you can use the member discount of 5%–15%.", codeLabel: "Member Exclusives",
+      codeNote: "Applied automatically at checkout, on the products total before shipping.", shop: "Start shopping", copy: "Copy", copied: "Copied",
+      backTitle: "Welcome back, {name}!", backText: "Your member discounts are applied automatically at checkout.", cont: "Continue shopping",
       signOut: "Sign out", menuSignIn: "Member sign in", close: "Close",
       err_invalid_email: "Please enter a valid email address.", err_weak_password: "The password needs at least 8 characters.",
       err_mismatch: "The two passwords don’t match.", err_invalid_name: "Please enter your name.", err_invalid_phone: "Please enter an active WhatsApp number, e.g. +62 812 3456 7890.",
@@ -30,18 +31,18 @@
     },
     id: {
       welcome: "Selamat datang di Naturalife Bali", intro: "Bahan makanan alami untuk memasak, memanggang, dan hidup lebih sehat setiap hari — dikirim ke seluruh Bali dan Indonesia.",
-      how: "Ingin berbelanja sebagai…", guest: "Lanjut sebagai tamu", guestNote: "Belanja tanpa akun. Voucher hanya untuk member.",
-      member: "Jadi member", memberNote: "Gratis — dapatkan voucher selamat datang 5%.", haveAccount: "Sudah jadi member?", signIn: "Masuk",
-      signupTitle: "Jadi member", signupIntro: "Gabung gratis dengan Naturalife Bali dan dapatkan voucher 5% untuk pesanan pertama Anda.",
+      how: "Ingin berbelanja sebagai…", guest: "Lanjut sebagai tamu", guestNote: "Belanja tanpa akun. Tanpa diskon tambahan.",
+      member: "Jadi member", memberNote: "Gratis — diskon 5–15% + potongan ongkir Rp 2.000.", haveAccount: "Sudah jadi member?", signIn: "Masuk",
+      signupTitle: "Jadi member", signupIntro: "Gabung gratis dengan Naturalife Bali dan nikmati Member Exclusives di setiap pesanan.",
       name: "Nama lengkap", namePh: "Kami harus memanggil Anda siapa?", maps: "Lokasi Anda di Google Maps", mapsPh: "https://maps.app.goo.gl/…",
       mapsHint: "Buka Google Maps, cari rumah Anda, ketuk Bagikan → Salin link, lalu tempel di sini.", detail: "Nomor rumah / villa, nama gedung", detailPh: "contoh: Villa Kenanga No. 7", optional: "opsional",
       whatsapp: "Nomor WhatsApp", whatsappPh: "+62 812 3456 7890", email: "Email", emailPh: "anda@contoh.com",
       password: "Kata sandi", passwordPh: "Minimal 8 karakter", password2: "Ulangi kata sandi", password2Ph: "Ketik ulang kata sandi Anda",
-      signUp: "Daftar", signUpNote: "Voucher selamat datang 5% langsung untuk Anda.", back: "← Kembali", working: "Mohon tunggu…",
-      signinTitle: "Selamat datang kembali", signinIntro: "Masuk untuk memakai voucher member Anda.", forgot: "Lupa kata sandi? Hubungi kami lewat WhatsApp.", newHere: "Belum punya akun?",
-      thanksTitle: "Terima kasih telah menjadi member setia kami.", thanksText: "Sekarang Anda bisa memakai diskon 5%.", codeLabel: "Voucher selamat datang Anda",
-      codeNote: "Otomatis terpakai saat checkout — sekali pakai, tanpa batas waktu.", shop: "Mulai belanja", copy: "Salin", copied: "Tersalin",
-      backTitle: "Selamat datang kembali, {name}!", backText: "Voucher member Anda siap dipakai saat checkout.", cont: "Lanjut belanja",
+      signUp: "Daftar", signUpNote: "Diskon member otomatis terpakai saat checkout.", back: "← Kembali", working: "Mohon tunggu…",
+      signinTitle: "Selamat datang kembali", signinIntro: "Masuk untuk mendapatkan diskon member Anda.", forgot: "Lupa kata sandi? Hubungi kami lewat WhatsApp.", newHere: "Belum punya akun?",
+      thanksTitle: "Terima kasih telah menjadi member setia kami.", thanksText: "Sekarang Anda bisa memakai diskon member 5%–15%.", codeLabel: "Member Exclusives",
+      codeNote: "Otomatis terpakai saat checkout, dari total belanja sebelum ongkir.", shop: "Mulai belanja", copy: "Salin", copied: "Tersalin",
+      backTitle: "Selamat datang kembali, {name}!", backText: "Diskon member Anda otomatis terpakai saat checkout.", cont: "Lanjut belanja",
       signOut: "Keluar", menuSignIn: "Masuk member", close: "Tutup",
       err_invalid_email: "Masukkan alamat email yang valid.", err_weak_password: "Kata sandi minimal 8 karakter.",
       err_mismatch: "Kedua kata sandi tidak sama.", err_invalid_name: "Masukkan nama Anda.", err_invalid_phone: "Masukkan nomor WhatsApp aktif, contoh +62 812 3456 7890.",
@@ -50,18 +51,18 @@
     },
     ru: {
       welcome: "Добро пожаловать в Naturalife Bali", intro: "Натуральные продукты для повседневной готовки, выпечки и здоровой жизни — с доставкой по Бали и Индонезии.",
-      how: "Как вы хотите делать покупки?", guest: "Продолжить как гость", guestNote: "Покупки без аккаунта. Промокоды — только для участников.",
-      member: "Стать участником", memberNote: "Бесплатно — приветственная скидка 5%.", haveAccount: "Уже участник?", signIn: "Войти",
-      signupTitle: "Стать участником", signupIntro: "Присоединяйтесь к Naturalife Bali бесплатно и получите скидку 5% на первый заказ.",
+      how: "Как вы хотите делать покупки?", guest: "Продолжить как гость", guestNote: "Покупки без аккаунта. Без дополнительной скидки.",
+      member: "Стать участником", memberNote: "Бесплатно — скидка 5–15% + Rp 2.000 на доставку.", haveAccount: "Уже участник?", signIn: "Войти",
+      signupTitle: "Стать участником", signupIntro: "Присоединяйтесь к Naturalife Bali бесплатно и получайте скидки участника на каждый заказ.",
       name: "Имя и фамилия", namePh: "Как к вам обращаться?", maps: "Ваше местоположение в Google Maps", mapsPh: "https://maps.app.goo.gl/…",
       mapsHint: "Откройте Google Maps, найдите свой дом, нажмите «Поделиться» → «Копировать ссылку» и вставьте сюда.", detail: "Номер дома / виллы, здание", detailPh: "напр. Villa Kenanga No. 7", optional: "необязательно",
       whatsapp: "Номер WhatsApp", whatsappPh: "+62 812 3456 7890", email: "Email", emailPh: "you@example.com",
       password: "Пароль", passwordPh: "Не менее 8 символов", password2: "Повторите пароль", password2Ph: "Введите пароль ещё раз",
-      signUp: "Зарегистрироваться", signUpNote: "Приветственная скидка 5% — сразу после регистрации.", back: "← Назад", working: "Подождите…",
-      signinTitle: "С возвращением", signinIntro: "Войдите, чтобы использовать промокоды участника.", forgot: "Забыли пароль? Напишите нам в WhatsApp.", newHere: "Впервые у нас?",
-      thanksTitle: "Спасибо, что вы с нами!", thanksText: "Теперь вам доступна скидка 5%.", codeLabel: "Ваш приветственный промокод",
-      codeNote: "Применяется автоматически при оформлении — одноразовый, без срока действия.", shop: "За покупками", copy: "Копировать", copied: "Скопировано",
-      backTitle: "С возвращением, {name}!", backText: "Ваши промокоды участника готовы к использованию.", cont: "Продолжить покупки",
+      signUp: "Зарегистрироваться", signUpNote: "Скидки участника применяются автоматически при оформлении.", back: "← Назад", working: "Подождите…",
+      signinTitle: "С возвращением", signinIntro: "Войдите, чтобы получить скидки участника.", forgot: "Забыли пароль? Напишите нам в WhatsApp.", newHere: "Впервые у нас?",
+      thanksTitle: "Спасибо, что вы с нами!", thanksText: "Теперь вам доступна скидка участника 5%–15%.", codeLabel: "Скидки участника",
+      codeNote: "Применяются автоматически при оформлении, к сумме товаров до доставки.", shop: "За покупками", copy: "Копировать", copied: "Скопировано",
+      backTitle: "С возвращением, {name}!", backText: "Ваши скидки участника применяются автоматически при оформлении.", cont: "Продолжить покупки",
       signOut: "Выйти", menuSignIn: "Вход для участников", close: "Закрыть",
       err_invalid_email: "Введите корректный email.", err_weak_password: "Пароль должен содержать не менее 8 символов.",
       err_mismatch: "Пароли не совпадают.", err_invalid_name: "Введите ваше имя.", err_invalid_phone: "Введите действующий номер WhatsApp, напр. +62 812 3456 7890.",
@@ -142,9 +143,8 @@
         '<p class="member-switch"><a class="member-link" href="https://wa.me/' + ADMIN_WA + '" target="_blank" rel="noopener">' + esc(t("forgot")) + "</a></p>" +
         '<p class="member-switch">' + esc(t("newHere")) + ' <button type="button" class="member-link" data-step="signup">' + esc(t("member")) + "</button></p>";
     } else if (step === "thanks") {
-      const code = state && state.welcome_code;
       html += '<div class="member-celebrate" aria-hidden="true">🌿</div><h2 id="member-title">' + esc(t("thanksTitle")) + '</h2><p class="member-intro big">' + esc(t("thanksText")) + "</p>" +
-        (code ? '<div class="member-code"><span>' + esc(t("codeLabel")) + "</span><strong>" + esc(code) + '</strong><button type="button" class="member-copy" data-copy="' + esc(code) + '">' + esc(t("copy")) + "</button></div><small class=\"member-note\">" + esc(t("codeNote")) + "</small>" : "") +
+        tiersHtml() + '<small class="member-note">' + esc(t("codeNote")) + "</small>" +
         '<button type="button" class="member-btn wide" data-close>' + esc(t("shop")) + "</button>";
     } else if (step === "back") {
       html += '<div class="member-celebrate" aria-hidden="true">🌿</div><h2 id="member-title">' + esc(t("backTitle", state && state.member && state.member.name.split(" ")[0])) + '</h2><p class="member-intro">' + esc(t("backText")) + "</p>" +
@@ -154,6 +154,16 @@
     const first = dialog.querySelector("input:not(.member-hp)"), card = dialog.querySelector(".member-card");
     card.setAttribute("tabindex", "-1");
     setTimeout(() => (first || card).focus({ preventScroll: true }), 30);
+  }
+
+  /** The poster's rules, shown after sign-up. Kept in sync with voucher.js and the server. */
+  const TIERS = [[90000, 5], [200000, 10], [500000, 15]];
+  const TIER_COPY = { en: ["min. purchase", "Shipping discount", "per transaction"], id: ["min. belanja", "Potongan ongkir", "per transaksi"], ru: ["от", "Скидка на доставку", "за заказ"] };
+  function tiersHtml() {
+    const w = TIER_COPY[lang()] || TIER_COPY.en, rp = n => "Rp " + n.toLocaleString("id-ID");
+    return '<div class="member-tiers"><strong class="member-tiers-title">' + esc(t("codeLabel")) + "</strong><ul>" +
+      TIERS.map(([min, p]) => "<li><b>" + p + "% OFF</b><span>" + esc(w[0]) + " " + rp(min) + "</span></li>").join("") +
+      '<li class="ship"><b>' + rp(2000) + "</b><span>" + esc(w[1]) + " · " + esc(w[2]) + "</span></li></ul></div>";
   }
 
   function open(s) { step = s || "choose"; render(); if (!dialog.open) dialog.showModal(); }
@@ -179,7 +189,7 @@
         : { action: "member_login", email: data.email, password: data.password };
       const r = await api(body);
       store.set(SEEN, "1");
-      save({ token: r.token, member: r.member, welcome_code: r.welcome_code, welcome_percent: r.welcome_percent });
+      save({ token: r.token, member: r.member });
       step = kind === "signup" ? "thanks" : "back"; render();
     } catch (e) {
       formError(form, COPY.en["err_" + e.message] ? e.message : "unavailable");
@@ -226,7 +236,6 @@
   window.NLMember = {
     get: () => (state ? state.member : null),
     token: () => (state ? state.token : ""),
-    welcome: () => (state ? state.welcome_code : ""),
     payload: () => (state ? { member_token: state.token } : {}),
     open, signOut: () => save(null)
   };
