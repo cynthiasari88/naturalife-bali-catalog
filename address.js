@@ -9,9 +9,9 @@
   if (!form) return;
 
   const COPY = {
-    en: { whatsapp: "WhatsApp number", whatsappHint: "We confirm shipping and payment on this number.", province: "Province", regency: "City / Regency", district: "District (Kecamatan)", village: "Village (Kelurahan / Desa)", street: "Street address", streetPh: "Street name, house number, RT/RW, building, landmark", postal: "Postal code", optional: "optional", choose: "Select…", provinceFirst: "Select a province first", regencyFirst: "Select a city or regency first", districtFirst: "Select a district first", loading: "Loading…", postalAuto: "Filled in automatically from the village.", postalPick: "Choose a village to fill this in automatically.", preview: "Delivery address", remember: "Remember my details on this device", loadFail: "The address list could not be loaded. Type your city, district and province instead.", manualCity: "City, district and province", phoneInvalid: "Enter an active WhatsApp number, for example 0812 3456 7890 or +62 812 3456 7890.", phoneLocal: "Indonesian WhatsApp numbers start with 08 or +628.", nameInvalid: "Enter the recipient’s full name.", postalInvalid: "Postal codes have 5 digits.", retry: "Try again" },
-    id: { whatsapp: "Nomor WhatsApp", whatsappHint: "Admin akan konfirmasi ongkir dan pembayaran lewat nomor ini.", province: "Provinsi", regency: "Kota / Kabupaten", district: "Kecamatan", village: "Kelurahan / Desa", street: "Alamat jalan", streetPh: "Nama jalan, nomor rumah, RT/RW, gedung, patokan", postal: "Kode pos", optional: "opsional", choose: "Pilih…", provinceFirst: "Pilih provinsi dulu", regencyFirst: "Pilih kota/kabupaten dulu", districtFirst: "Pilih kecamatan dulu", loading: "Memuat…", postalAuto: "Terisi otomatis dari kelurahan/desa.", postalPick: "Pilih kelurahan/desa agar terisi otomatis.", preview: "Alamat pengiriman", remember: "Simpan data saya di perangkat ini", loadFail: "Daftar wilayah gagal dimuat. Silakan ketik kota, kecamatan, dan provinsi Anda.", manualCity: "Kota, kecamatan, dan provinsi", phoneInvalid: "Masukkan nomor WhatsApp aktif, contoh 0812 3456 7890 atau +62 812 3456 7890.", phoneLocal: "Nomor WhatsApp Indonesia diawali 08 atau +628.", nameInvalid: "Masukkan nama lengkap penerima.", postalInvalid: "Kode pos terdiri dari 5 angka.", retry: "Coba lagi" },
-    ru: { whatsapp: "Номер WhatsApp", whatsappHint: "По этому номеру мы подтвердим доставку и оплату.", province: "Провинция", regency: "Город / округ", district: "Район (кечаматан)", village: "Квартал / деревня (келурахан / деса)", street: "Улица и дом", streetPh: "Улица, номер дома, RT/RW, здание, ориентир", postal: "Почтовый индекс", optional: "необязательно", choose: "Выберите…", provinceFirst: "Сначала выберите провинцию", regencyFirst: "Сначала выберите город или округ", districtFirst: "Сначала выберите район", loading: "Загрузка…", postalAuto: "Заполнено автоматически по кварталу.", postalPick: "Выберите квартал, чтобы заполнить автоматически.", preview: "Адрес доставки", remember: "Запомнить мои данные на этом устройстве", loadFail: "Не удалось загрузить список адресов. Укажите город, район и провинцию вручную.", manualCity: "Город, район и провинция", phoneInvalid: "Введите действующий номер WhatsApp, например +62 812 3456 7890.", phoneLocal: "Индонезийские номера WhatsApp начинаются с 08 или +628.", nameInvalid: "Введите полное имя получателя.", postalInvalid: "Почтовый индекс состоит из 5 цифр.", retry: "Повторить" }
+    en: { whatsapp: "WhatsApp number", whatsappHint: "We confirm shipping and payment on this number.", province: "Province", regency: "City / Regency", district: "District (Kecamatan)", village: "Village (Kelurahan / Desa)", street: "Street address", streetPh: "Street name (filled in from your pasted address)", unit: "House / villa / apartment no., room or building", unitPh: "e.g. Villa Kemuning No. 6, Room 6, Tower B floor 3", postal: "Postal code", optional: "optional", choose: "Select…", provinceFirst: "Select a province first", regencyFirst: "Select a city or regency first", districtFirst: "Select a district first", loading: "Loading…", postalAuto: "Filled in automatically from the village.", postalPick: "Choose a village to fill this in automatically.", preview: "Delivery address", remember: "Remember my details on this device", loadFail: "The address list could not be loaded. Type your city, district and province instead.", manualCity: "City, district and province", phoneInvalid: "Enter an active WhatsApp number, for example 0812 3456 7890 or +62 812 3456 7890.", phoneLocal: "Indonesian WhatsApp numbers start with 08 or +628.", nameInvalid: "Enter the recipient’s full name.", postalInvalid: "Postal codes have 5 digits.", retry: "Try again" },
+    id: { whatsapp: "Nomor WhatsApp", whatsappHint: "Admin akan konfirmasi ongkir dan pembayaran lewat nomor ini.", province: "Provinsi", regency: "Kota / Kabupaten", district: "Kecamatan", village: "Kelurahan / Desa", street: "Alamat jalan", streetPh: "Nama jalan (terisi dari alamat yang Anda tempel)", unit: "No. rumah / villa / apartemen, kamar atau gedung", unitPh: "mis. Villa Kemuning No. 6, Kamar 6, Tower B lantai 3", postal: "Kode pos", optional: "opsional", choose: "Pilih…", provinceFirst: "Pilih provinsi dulu", regencyFirst: "Pilih kota/kabupaten dulu", districtFirst: "Pilih kecamatan dulu", loading: "Memuat…", postalAuto: "Terisi otomatis dari kelurahan/desa.", postalPick: "Pilih kelurahan/desa agar terisi otomatis.", preview: "Alamat pengiriman", remember: "Simpan data saya di perangkat ini", loadFail: "Daftar wilayah gagal dimuat. Silakan ketik kota, kecamatan, dan provinsi Anda.", manualCity: "Kota, kecamatan, dan provinsi", phoneInvalid: "Masukkan nomor WhatsApp aktif, contoh 0812 3456 7890 atau +62 812 3456 7890.", phoneLocal: "Nomor WhatsApp Indonesia diawali 08 atau +628.", nameInvalid: "Masukkan nama lengkap penerima.", postalInvalid: "Kode pos terdiri dari 5 angka.", retry: "Coba lagi" },
+    ru: { whatsapp: "Номер WhatsApp", whatsappHint: "По этому номеру мы подтвердим доставку и оплату.", province: "Провинция", regency: "Город / округ", district: "Район (кечаматан)", village: "Квартал / деревня (келурахан / деса)", street: "Улица", streetPh: "Улица (заполняется из вставленного адреса)", unit: "Дом / вилла / квартира, комната или здание", unitPh: "напр. Villa Kemuning No. 6, комната 6, башня B, 3 этаж", postal: "Почтовый индекс", optional: "необязательно", choose: "Выберите…", provinceFirst: "Сначала выберите провинцию", regencyFirst: "Сначала выберите город или округ", districtFirst: "Сначала выберите район", loading: "Загрузка…", postalAuto: "Заполнено автоматически по кварталу.", postalPick: "Выберите квартал, чтобы заполнить автоматически.", preview: "Адрес доставки", remember: "Запомнить мои данные на этом устройстве", loadFail: "Не удалось загрузить список адресов. Укажите город, район и провинцию вручную.", manualCity: "Город, район и провинция", phoneInvalid: "Введите действующий номер WhatsApp, например +62 812 3456 7890.", phoneLocal: "Индонезийские номера WhatsApp начинаются с 08 или +628.", nameInvalid: "Введите полное имя получателя.", postalInvalid: "Почтовый индекс состоит из 5 цифр.", retry: "Повторить" }
   };
 
   const f = name => form.elements[name];
@@ -65,7 +65,7 @@
 
   async function initProvinces() {
     const p = f("province");
-    if (provinces) return;
+    if (provinces && p.options.length > 1) return; // already filled (the list may be loaded by address-paste.js first)
     p.disabled = true;
     p.innerHTML = '<option value="">' + esc(c("loading")) + "</option>";
     try {
@@ -165,7 +165,10 @@
 
   /* ---------- composed address ---------- */
   function compose() {
-    const street = f("street").value.trim().replace(/\s+/g, " ");
+    const unit = f("unit") ? f("unit").value.trim().replace(/\s+/g, " ") : "";
+    const streetOnly = f("street").value.trim().replace(/\s+/g, " ");
+    // unit first ("Villa X No. 6, Room 6"), then the street, unless the street already says it
+    const street = [unit && !streetOnly.toLowerCase().includes(unit.toLowerCase()) ? unit : "", streetOnly].filter(Boolean).join(", ");
     const postal = f("postal_code").value.trim();
     if (manual) {
       const city = f("city_manual").value.trim();
@@ -191,7 +194,7 @@
       if (!f("remember").checked) { localStorage.removeItem(STORE_KEY); return; }
       const { prov, reg, dis, vil } = sel();
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        name: f("customer_name").value.trim(), phone: f("phone").value.trim(), street: f("street").value.trim(),
+        name: f("customer_name").value.trim(), phone: f("phone").value.trim(), street: f("street").value.trim(), unit: f("unit") ? f("unit").value.trim() : "",
         postal: f("postal_code").value.trim(), city_manual: manual ? f("city_manual").value.trim() : "",
         province: prov ? prov[0] : "", regency: reg ? reg[0] : "", district: dis ? dis[0] : "", village: vil ? vil[0] : ""
       }));
@@ -212,6 +215,7 @@
       f("customer_name").value = s.name || "";
       f("phone").value = s.phone || "";
       f("street").value = s.street || "";
+      if (f("unit")) f("unit").value = s.unit || "";
       if (manual) f("city_manual").value = s.city_manual || "";
       if (!manual && s.province && pick(f("province"), (provinces.find(p => p[0] === s.province) || [])[1])) {
         await onProvince();
@@ -234,6 +238,7 @@
     lang = COPY[value] ? value : "en";
     form.querySelectorAll("[data-addr]").forEach(el => { el.textContent = c(el.dataset.addr); });
     f("street").placeholder = c("streetPh");
+    if (f("unit")) f("unit").placeholder = c("unitPh");
     // refresh placeholder rows without losing selections
     [["province", provinces ? c("choose") : c("loading")], ["regency", f("province").value ? c("choose") : c("provinceFirst")], ["district", f("regency").value !== "" ? c("choose") : c("regencyFirst")], ["village", f("district").value !== "" ? c("choose") : c("districtFirst")]]
       .forEach(([n, text]) => { const o = f(n).options[0]; if (o && o.value === "") o.textContent = text; });
@@ -273,7 +278,35 @@
       const { prov, reg, dis } = sel();
       return { province: prov ? prov[1] : "", regency: reg ? reg[0] : "", district: dis ? dis[0] : "" };
     },
-    open: async () => { await initProvinces(); await restore(); update(); }
+    open: async () => { await initProvinces(); await restore(); update(); },
+    /** Region files, for address-paste.js. */
+    data: { provinces: async () => { await loadProvinces(); return provinces; }, province: loadProvince },
+    /** Fill the dropdowns by name (from a pasted address). Returns what could be set. */
+    async setRegion(r) {
+      await initProvinces();
+      if (manual || !r || !r.province) return {};
+      const got = {};
+      f("province").value = r.province;
+      if (f("province").value !== r.province) return got;
+      got.province = true;
+      await onProvince();
+      if (r.regency && pick(f("regency"), r.regency)) {
+        got.regency = true; onRegency();
+        if (r.district && pick(f("district"), r.district)) {
+          got.district = true; onDistrict();
+          if (r.village && pick(f("village"), r.village)) { got.village = true; onVillage(); }
+        }
+      }
+      if (r.postal && /^\d{5}$/.test(r.postal) && !got.village) {
+        const { dis } = sel(); // only keep a pasted postal code that belongs to the district
+        if (!dis || dis[1].some(v => v[1] === r.postal)) setPostal(r.postal, false);
+      }
+      if (r.street != null) f("street").value = r.street;
+      validateFields(); update();
+      return got;
+    },
+    isComplete: () => manual ? !!f("city_manual").value.trim() : !!(f("province").value && f("regency").value !== "" && f("district").value !== ""),
+    summary() { const { prov, reg, dis, vil } = sel(); return [vil ? vil[0] : "", dis ? "Kec. " + dis[0] : "", reg ? reg[0] : "", prov ? prov[1] : "", f("postal_code").value.trim()].filter(Boolean).join(", "); }
   };
 
   /* ---------- wiring ---------- */
@@ -281,7 +314,7 @@
   f("regency").addEventListener("change", onRegency);
   f("district").addEventListener("change", onDistrict);
   f("village").addEventListener("change", onVillage);
-  ["street", "city_manual", "postal_code"].forEach(n => f(n).addEventListener("input", update));
+  ["street", "unit", "city_manual", "postal_code"].forEach(n => f(n) && f(n).addEventListener("input", update));
   ["phone", "customer_name", "postal_code"].forEach(n => f(n).addEventListener("input", validateFields));
   f("postal_code").addEventListener("input", () => { f("postal_code").value = f("postal_code").value.replace(/\D/g, "").slice(0, 5); const h = form.querySelector("[data-postal-hint]"); if (h) h.textContent = ""; });
   form.addEventListener("reset", () => setTimeout(() => {

@@ -1,0 +1,275 @@
+/* Naturalife Bali — "Paste your address": the customer pastes an address or a Google Maps / Apple Maps link,
+   and Province → City/Regency → District → Village, postal code and street are filled in automatically.
+   The customer only adds the house / villa / apartment number, room or building.
+   Matching uses the same region files as address.js (/wilayah). Map links: short links are expanded by the
+   shop's server (action "map_link"); a link with only coordinates is looked up on OpenStreetMap (Nominatim).
+   Coordinates from a link also set the GoSend / GrabExpress delivery pin. */
+(() => {
+  "use strict";
+  const form = document.getElementById("checkout-form");
+  if (!form || !window.NLAddress) return;
+  const ENDPOINT = "https://fvxbssqitctrdmxysiqb.supabase.co/functions/v1/submit-store-order";
+  const ANON = "sb_publishable_2O8WRCv_BAhL7BEVtnTgfQ_GfGzIgFR";
+
+  const COPY = {
+    en: { title: "Paste your address", ph: "Paste the address or the share link from Google Maps / Apple Maps", hint: "We fill in the area, street and postal code for you.",
+      reading: "Reading your address…", found: "Area found", edit: "Change area", manual: "Choose the area yourself", notFound: "We couldn't recognise the area — please choose it below.",
+      partial: "Please check the district below.", linkFail: "We couldn't open that link — paste the address text instead, or choose the area below.", pinSet: "delivery pin set from your map link" },
+    id: { title: "Tempel alamat Anda", ph: "Tempel alamat atau link bagikan dari Google Maps / Apple Maps", hint: "Kami isi otomatis wilayah, jalan dan kode posnya.",
+      reading: "Membaca alamat Anda…", found: "Wilayah ditemukan", edit: "Ubah wilayah", manual: "Pilih wilayah sendiri", notFound: "Wilayah belum dikenali — silakan pilih di bawah.",
+      partial: "Mohon cek kecamatan di bawah.", linkFail: "Link tidak bisa dibuka — tempel teks alamatnya, atau pilih wilayah di bawah.", pinSet: "titik lokasi diambil dari link peta Anda" },
+    ru: { title: "Вставьте адрес", ph: "Вставьте адрес или ссылку из Google Maps / Apple Maps", hint: "Мы сами заполним район, улицу и индекс.",
+      reading: "Читаем адрес…", found: "Район найден", edit: "Изменить район", manual: "Выбрать район вручную", notFound: "Не удалось распознать район — выберите его ниже.",
+      partial: "Проверьте район ниже.", linkFail: "Не удалось открыть ссылку — вставьте текст адреса или выберите район ниже.", pinSet: "точка доставки взята из ссылки" }
+  };
+  const langSel = document.getElementById("language");
+  const lang = () => (langSel && COPY[langSel.value] ? langSel.value : "en");
+  const c = k => (COPY[lang()] || COPY.en)[k];
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+
+  /* ---------- text normalisation ---------- */
+  const DIRS = { north: "utara", south: "selatan", east: "timur", west: "barat", central: "tengah", southeast: "tenggara", southwest: "barat daya", northeast: "timur laut", northwest: "barat laut" };
+  function canon(text) {
+    let t = " " + String(text || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+      .replace(/https?:\/\/\S+/g, " ").replace(/[^a-z0-9]+/g, " ") + " ";
+    t = t.replace(/ java /g, " jawa ").replace(/ sumatra /g, " sumatera ").replace(/ special region of /g, " daerah istimewa ")
+      .replace(/ special capital region of /g, " daerah khusus ibukota ").replace(/ dki /g, " daerah khusus ibukota ").replace(/ diy /g, " daerah istimewa yogyakarta ")
+      .replace(/ jogja(karta)? /g, " yogyakarta ").replace(/ ntb /g, " nusa tenggara barat ").replace(/ ntt /g, " nusa tenggara timur ")
+      .replace(/ kepri /g, " kepulauan riau ").replace(/ babel /g, " kepulauan bangka belitung ");
+    // "East Java" → also "jawa timur"; "South Denpasar" → also "denpasar selatan"; "Riau Islands" → "kepulauan riau"
+    const extra = [];
+    t.replace(/ (north|south|east|west|central|southeast|southwest|northeast|northwest) ([a-z]+)(?: ([a-z]+))?(?: ([a-z]+))?(?= )/g, (m, d, a, b, e) => {
+      const dir = DIRS[d];
+      extra.push(a + " " + dir);
+      if (b) extra.push(a + " " + b + " " + dir);
+      if (b && e) extra.push(a + " " + b + " " + e + " " + dir);
+      return m;
+    });
+    t.replace(/ ([a-z]+(?: [a-z]+)?) islands(?= )/g, (m, a) => { extra.push("kepulauan " + a); return m; });
+    return t + extra.join(" ") + " ";
+  }
+  const STRIP = /^(kota administrasi|kabupaten administrasi|kabupaten|kota) /;
+  const base = name => canon(name).trim().replace(STRIP, "");
+  const has = (t, phrase) => !!phrase && t.includes(" " + phrase + " ");
+
+  const ALIASES = { 31: ["jakarta"], 34: ["yogyakarta"], 19: ["bangka belitung"], 91: [] };
+
+  /* ---------- detection ---------- */
+  function splitSegments(text) {
+    return String(text || "").replace(/https?:\/\/\S+/g, " ").split(/[,\n;]+/).map(s => s.trim()).filter(Boolean)
+      .map(s => s.replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\s*/i, "").trim()) // plus codes "8JPV+XQ Ubud"
+      .filter(s => s && !/^(indonesia|id)$/i.test(s));
+  }
+
+  async function detect(text) {
+    const segs = splitSegments(text);
+    if (!segs.length) return null;
+    const postal = ((String(text).match(/\b\d{5}\b/g) || []).pop()) || "";
+    // Area words: everything except the first segment when there are several (it is the street / place name).
+    const streety = /\d|^(jl|jln|jalan|gg|gang|komplek|perum|villa|vila|blok|no)\b/i;
+    const area = canon(segs.length > 1 && streety.test(segs[0]) ? segs.slice(1).join(", ") : segs.join(", "));
+    const all = canon(segs.join(", "));
+    const provinces = await window.NLAddress.data.provinces();
+
+    // 1. province: the longest name/alias found in the text
+    let provHits = provinces.map(([code, name]) => {
+      const names = [canon(name).trim(), ...(ALIASES[code] || [])];
+      const hit = names.filter(n => has(all, n)).sort((a, b) => b.length - a.length)[0];
+      return hit ? { code, len: hit.length } : null;
+    }).filter(Boolean).sort((a, b) => b.len - a.len);
+    let order = provHits.length ? [provHits[0].code] : [];
+    if (!order.length) order = ["51", ...provinces.map(p => p[0]).filter(p => p !== "51")]; // Bali first, then the rest
+
+    let best = null;
+    for (const code of order) {
+      let data;
+      try { data = await window.NLAddress.data.province(code); } catch (e) { continue; }
+      const r = scoreProvince(code, data, area, all, postal, !!provHits.length);
+      if (r && (!best || r.score > best.score)) best = r;
+      if (best && provHits.length) break;
+      if (best && best.postalHit) break; // found by postal code
+    }
+    if (!best) return { segs, postal, province: provHits.length ? provHits[0].code : "" };
+
+    // 2. street = leading segments before the first one that names the area
+    const areaNames = [best.village, best.district, best.regency && base(best.regency), best.provinceName].filter(Boolean).map(n => canon(n).trim());
+    const streetSegs = [];
+    for (const s of segs) {
+      const cs = canon(s).trim().replace(/^(kecamatan|kec|kelurahan|kel|desa|kabupaten|kab|kota|regency|city)\s+/, "").replace(/\s+(regency|city)$/, "");
+      if (/^\d{5}$/.test(s) || areaNames.some(n => cs === n || cs.replace(/ \d{5}$/, "") === n || n && cs.startsWith(n + " ") && /\d{5}$/.test(cs))) break;
+      streetSegs.push(s);
+    }
+    return { ...best, street: streetSegs.join(", "), postal };
+  }
+
+  function scoreProvince(code, data, area0, all, postal, provKnown) {
+    const textType = / (kota|city) /.test(all) ? "kota" : / (kabupaten|kab|regency) /.test(all) ? "kabupaten" : "";
+    // Words that name the regency with its type ("kabupaten gianyar", "gianyar regency", "kota denpasar") are not district names.
+    let area = area0;
+    data.forEach(([regName]) => { const rb = base(regName); ["kabupaten " + rb, "kab " + rb, "kota " + rb, rb + " regency", rb + " city", "kota administrasi " + rb].forEach(ph => { area = area.split(" " + ph + " ").join("   "); }); });
+    // "kuta utara" must not also count as "kuta": hide shorter names inside longer ones that matched.
+    const names = new Set();
+    data.forEach(([, ds]) => ds.forEach(([dn, vs]) => { names.add(canon(dn).trim()); vs.forEach(([vn]) => names.add(canon(vn).trim())); }));
+    const hits = [...names].filter(n => n && has(area, n)).sort((a, b) => b.length - a.length);
+    const allFor = n => { let t = all; hits.forEach(h => { if (h.length > n.length && has(" " + h + " ", n)) t = t.split(" " + h + " ").join("   "); }); return t; };
+    const areaFor = n => { let t = area; hits.forEach(h => { if (h.length > n.length && has(" " + h + " ", n)) t = t.split(" " + h + " ").join("   "); }); return t; };
+    const seen = {};
+    const hit = n => { n = canon(n).trim(); if (!(n in seen)) seen[n] = has(areaFor(n), n); return seen[n]; };
+    let best = null, ties = [];
+    data.forEach(([regName, districts]) => {
+      const rb = base(regName), rHit = has(all, rb);
+      const rType = /^kota/i.test(regName) ? "kota" : "kabupaten";
+      districts.forEach(([disName, villages]) => {
+        const dn = canon(disName).trim();
+        // a district named like its regency ("Gianyar") only counts if the word is there twice or as "Kec. Gianyar"
+        const sameAsReg = dn === rb && rHit && (area0.split(" " + dn + " ").length - 1) < 2;
+        const dHit = (!sameAsReg && hit(disName)) || has(allFor(dn), "kecamatan " + dn) || has(allFor(dn), "kec " + dn);
+        villages.forEach(([vilName, vPostal]) => {
+          const vHit = hit(vilName) && !(canon(vilName).trim() === rb && !dHit);
+          const pHit = !!postal && vPostal === postal;
+          if (!(dHit || pHit || (vHit && rHit))) return;
+          const score = (pHit ? 3 : 0) + (dHit ? 4 : 0) + (vHit ? 2 : 0) + (rHit ? 2 : 0) + (rHit && textType === rType ? 1 : 0) + (provKnown ? 1 : 0);
+          const cand = { score, code, regency: regName, district: disName, village: vHit ? vilName : "", vHit, pHit };
+          if (!best || score > best.score) { best = cand; ties = [cand]; } else if (score === best.score) ties.push(cand);
+        });
+      });
+    });
+    if (!best) return null;
+    // ties: keep only what all top candidates agree on
+    const same = k => ties.every(t => t[k] === best[k]);
+    const out = { score: best.score, province: code, provinceName: "", regency: same("regency") ? best.regency : "", district: same("regency") && same("district") ? best.district : "",
+      village: same("regency") && same("district") && same("village") && best.vHit ? best.village : "", postalHit: best.pHit };
+    if (!out.regency) out.score -= 3;
+    return out;
+  }
+
+  /* ---------- map links ---------- */
+  function parseMapUrl(u) {
+    let url; try { url = new URL(u); } catch (e) { return null; }
+    const out = { text: "", coords: null };
+    const num = v => (v != null && isFinite(+v) ? +v : null);
+    const set = (a, b) => { const lat = num(a), lng = num(b); if (lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) out.coords = { lat, lng }; };
+    const href = decodeURIComponent(url.href.replace(/\+/g, " "));
+    let m = href.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/); if (m) set(m[1], m[2]);
+    if (!out.coords && (m = href.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/))) set(m[1], m[2]);
+    for (const k of ["ll", "q", "query", "coordinate", "sll", "center", "destination", "daddr"]) {
+      const v = url.searchParams.get(k);
+      if (!v) continue;
+      const cm = v.match(/^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/);
+      if (cm) { if (!out.coords) set(cm[1], cm[2]); } else if (!out.text && /[a-z]/i.test(v) && k !== "ll") out.text = v;
+    }
+    const addr = url.searchParams.get("address"); if (addr) out.text = addr;
+    m = url.pathname.match(/\/maps\/(?:place|search|dir\/[^/]*)\/([^/@]+)/);
+    if (m && !out.text) out.text = decodeURIComponent(m[1].replace(/\+/g, " "));
+    return out.text || out.coords ? out : null;
+  }
+  async function expandLink(u) {
+    if (!/^(https?:\/\/)(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple)\//i.test(u)) return u;
+    const r = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok || !b.ok) throw new Error("link");
+    return b.url;
+  }
+  async function reverse(coords) {
+    const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=id&lat=" + coords.lat + "&lon=" + coords.lng);
+    if (!r.ok) throw new Error("reverse");
+    const j = await r.json(), a = j.address || {};
+    const street = [a.road, a.house_number].filter(Boolean).join(" ");
+    return { street, text: [street, a.hamlet, a.village || a.suburb || a.quarter || a.neighbourhood, a.city_district || a.municipality || a.district, a.county || a.city || a.town || a.regency, a.state, a.postcode].filter(Boolean).join(", ") };
+  }
+
+  /* ---------- UI ---------- */
+  const areaFields = [...form.querySelectorAll("[data-addr-cascade]")];
+  const postalField = form.elements.postal_code && form.elements.postal_code.closest("label");
+  [...areaFields, postalField].filter(Boolean).forEach(el => el.setAttribute("data-addr-area", ""));
+  const paste = document.createElement("div");
+  paste.className = "full addr-paste";
+  paste.innerHTML = '<label class="addr-paste-label"><span><span aria-hidden="true">📍</span> <span data-p="title"></span></span>' +
+    '<textarea name="address_paste" rows="2" maxlength="600" autocomplete="off" spellcheck="false"></textarea></label>' +
+    '<div class="addr-paste-status" data-paste-status aria-live="polite"></div>';
+  (areaFields[0] || form.elements.street.closest("label")).insertAdjacentElement("beforebegin", paste);
+  const box = paste.querySelector("textarea"), status = paste.querySelector("[data-paste-status]");
+
+  // House / villa / apartment / room — right after the street
+  if (!form.elements.unit) {
+    const unit = document.createElement("label");
+    unit.className = "full";
+    unit.innerHTML = '<span data-addr="unit"></span><input name="unit" required maxlength="160" autocomplete="address-line2">';
+    form.elements.street.closest("label").insertAdjacentElement("afterend", unit);
+  }
+
+  let collapsed = true, lastText = "", run = 0;
+  function setCollapsed(on) {
+    collapsed = on;
+    form.classList.toggle("addr-collapsed", on);
+  }
+  function show(kind, msg) {
+    const summary = window.NLAddress.summary();
+    if (kind === "found") {
+      status.innerHTML = '<span class="addr-found">✓ ' + esc(c("found")) + ":</span> " + esc(summary) + (msg ? ' <span class="addr-pin">· ' + esc(msg) + "</span>" : "") +
+        ' <button type="button" class="addr-link" data-addr-edit>' + esc(c("edit")) + "</button>";
+    } else if (kind === "reading") status.innerHTML = '<span class="addr-reading">' + esc(c("reading")) + "</span>";
+    else if (kind === "warn") status.innerHTML = '<span class="addr-warn">' + esc(msg) + "</span>";
+    else status.innerHTML = '<small class="field-hint">' + esc(c("hint")) + '</small> <button type="button" class="addr-link" data-addr-edit>' + esc(c("manual")) + "</button>";
+  }
+  function paint() {
+    paste.querySelector("[data-p=title]").textContent = c("title");
+    box.placeholder = c("ph");
+    const u = form.querySelector("[data-addr=unit]");
+    if (u && !u.textContent) u.textContent = ({ en: "House / villa / apartment no., room or building", id: "No. rumah / villa / apartemen, kamar atau gedung", ru: "Дом / вилла / квартира, комната или здание" })[lang()];
+    if (!status.innerHTML || !box.value.trim()) show(window.NLAddress.isComplete() ? "found" : "idle");
+  }
+
+  async function handle(text) {
+    const id = ++run;
+    text = String(text || "").trim();
+    if (!text || text === lastText) return;
+    lastText = text;
+    show("reading");
+    let coords = null, pinNote = "", street = null;
+    try {
+      const link = (text.match(/https?:\/\/\S+/) || [])[0];
+      let addressText = text.replace(/https?:\/\/\S+/g, " ").trim();
+      if (link) {
+        let parsed = null;
+        try { parsed = parseMapUrl(await expandLink(link)); } catch (e) { parsed = null; }
+        if (id !== run) return;
+        if (!parsed && !addressText) { show("warn", c("linkFail")); setCollapsed(false); return; }
+        if (parsed) {
+          coords = parsed.coords;
+          if (parsed.text && !/\d{5}|kec|kab|kota|regency|bali|jawa|java/i.test(addressText)) addressText = [addressText, parsed.text].filter(Boolean).join(", ");
+          if (coords && !/(kec|kab|kota|regency|\b\d{5}\b)/i.test(addressText)) {
+            try { const rv = await reverse(coords); if (id !== run) return; addressText = [addressText, rv.text].filter(Boolean).join(", "); if (!street && rv.street) street = rv.street; } catch (e) { /* no reverse lookup */ }
+          }
+        }
+      }
+      const d = await detect(addressText);
+      if (id !== run) return;
+      if (!d || !d.province) { show("warn", c("notFound")); setCollapsed(false); return; }
+      const got = await window.NLAddress.setRegion({ province: d.province, regency: d.regency, district: d.district, village: d.village, postal: d.postal, street: d.street || street || "" });
+      if (id !== run) return;
+      if (coords && d.province === "51" && window.NLShipping && window.NLShipping.setPin) { window.NLShipping.setPin(coords); pinNote = c("pinSet"); }
+      if (got.district) { show("found", pinNote); setCollapsed(true); }
+      else { show("warn", c("partial")); setCollapsed(false); }
+      const unit = form.elements.unit;
+      if (unit && !unit.value) setTimeout(() => unit.focus({ preventScroll: false }), 50);
+    } catch (e) {
+      console.warn("Address paste failed", e);
+      show("warn", c("notFound")); setCollapsed(false);
+    }
+  }
+
+  let timer = 0;
+  box.addEventListener("paste", () => setTimeout(() => handle(box.value), 0));
+  box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => handle(box.value), 700); });
+  paste.addEventListener("click", e => { if (e.target.closest("[data-addr-edit]")) { setCollapsed(false); const p = form.elements.province; if (p) p.focus(); } });
+  // Hidden required dropdowns would block the form silently: open them when the browser complains.
+  form.addEventListener("invalid", e => { if (collapsed && e.target.closest && e.target.closest("[data-addr-area]")) setCollapsed(false); }, true);
+  form.addEventListener("reset", () => setTimeout(() => { lastText = ""; box.value = ""; setCollapsed(true); paint(); }, 0));
+  form.addEventListener("nl-address-change", () => { if (!box.value.trim()) show(window.NLAddress.isComplete() ? "found" : "idle"); });
+  if (langSel) langSel.addEventListener("change", () => { paint(); if (box.value.trim() && window.NLAddress.isComplete()) show("found"); });
+  setCollapsed(true);
+  paint();
+
+  window.NLAddressPaste = { detect, parseMapUrl, canon, handle };
+})();
