@@ -13,13 +13,13 @@
 
   const COPY = {
     en: { title: "Paste your address", ph: "Paste the address or the share link from Google Maps / Apple Maps", hint: "We fill in the area, street and postal code for you.",
-      reading: "Reading your address…", found: "Area found", edit: "Change area", manual: "Choose the area yourself", notFound: "We couldn't recognise the area — please choose it below.",
+      reading: "Reading your address…", opening: "Opening your map link…", finding: "Finding the area of your pin…", slow: "This is taking too long — please choose the area below, or paste the address text instead of the link.", found: "Area found", edit: "Change area", manual: "Choose the area yourself", notFound: "We couldn't recognise the area — please choose it below.",
       partial: "Please check the district below.", linkFail: "We couldn't open that link — paste the address text instead, or choose the area below.", pinSet: "delivery pin set from your map link" },
     id: { title: "Tempel alamat Anda", ph: "Tempel alamat atau link bagikan dari Google Maps / Apple Maps", hint: "Kami isi otomatis wilayah, jalan dan kode posnya.",
-      reading: "Membaca alamat Anda…", found: "Wilayah ditemukan", edit: "Ubah wilayah", manual: "Pilih wilayah sendiri", notFound: "Wilayah belum dikenali — silakan pilih di bawah.",
+      reading: "Membaca alamat Anda…", opening: "Membuka link peta Anda…", finding: "Mencari wilayah titik lokasi Anda…", slow: "Terlalu lama — silakan pilih wilayah di bawah, atau tempel teks alamatnya.", found: "Wilayah ditemukan", edit: "Ubah wilayah", manual: "Pilih wilayah sendiri", notFound: "Wilayah belum dikenali — silakan pilih di bawah.",
       partial: "Mohon cek kecamatan di bawah.", linkFail: "Link tidak bisa dibuka — tempel teks alamatnya, atau pilih wilayah di bawah.", pinSet: "titik lokasi diambil dari link peta Anda" },
     ru: { title: "Вставьте адрес", ph: "Вставьте адрес или ссылку из Google Maps / Apple Maps", hint: "Мы сами заполним район, улицу и индекс.",
-      reading: "Читаем адрес…", found: "Район найден", edit: "Изменить район", manual: "Выбрать район вручную", notFound: "Не удалось распознать район — выберите его ниже.",
+      reading: "Читаем адрес…", opening: "Открываем ссылку…", finding: "Ищем район по точке…", slow: "Слишком долго — выберите район ниже или вставьте текст адреса.", found: "Район найден", edit: "Изменить район", manual: "Выбрать район вручную", notFound: "Не удалось распознать район — выберите его ниже.",
       partial: "Проверьте район ниже.", linkFail: "Не удалось открыть ссылку — вставьте текст адреса или выберите район ниже.", pinSet: "точка доставки взята из ссылки" }
   };
   const langSel = document.getElementById("language");
@@ -53,6 +53,14 @@
   const has = (t, phrase) => !!phrase && t.includes(" " + phrase + " ");
 
   const ALIASES = { 31: ["jakarta"], 34: ["yogyakarta"], 19: ["bangka belitung"], 91: [] };
+  /* First two digits of the postal code → province (built from the same region files). */
+  const POSTAL = {"10":["31"],"11":["31"],"12":["31"],"13":["31"],"14":["31"],"15":["36"],"16":["32"],"17":["32"],"20":["12"],"21":["12"],"22":["12"],"23":["11"],"24":["11"],"25":["13"],"26":["13"],"27":["13"],"28":["14"],"29":["14","21"],"30":["16"],"31":["16"],"32":["16"],"33":["19"],"34":["18"],"35":["18"],"36":["15"],"37":["15"],"38":["17"],"39":["17"],"40":["32"],"41":["32"],"42":["36"],"43":["32"],"44":["32"],"45":["32"],"46":["32"],"50":["33"],"51":["33"],"52":["33"],"53":["33"],"54":["33"],"55":["34"],"56":["33"],"57":["33"],"58":["33"],"59":["33"],"60":["35"],"61":["35"],"62":["35"],"63":["35"],"64":["35"],"65":["35"],"66":["35"],"67":["35"],"68":["35"],"69":["35"],"70":["63"],"71":["63"],"72":["63"],"73":["62"],"74":["62"],"75":["64"],"76":["64"],"77":["64","65"],"78":["61"],"79":["61"],"80":["51"],"81":["51"],"82":["51"],"83":["52"],"84":["52"],"85":["53"],"86":["53"],"87":["53"],"90":["73"],"91":["73","76"],"92":["73"],"93":["74"],"94":["72"],"95":["71"],"96":["75"],"97":["81","82"],"98":["91","92","94","96"],"99":["91","93","94","95"]};
+  /** fetch with a time limit, so a slow service never leaves the customer waiting. */
+  function timed(url, opts, ms) {
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const t = setTimeout(() => ctl && ctl.abort(), ms);
+    return fetch(url, { ...(opts || {}), ...(ctl ? { signal: ctl.signal } : {}) }).finally(() => clearTimeout(t));
+  }
 
   /* ---------- detection ---------- */
   function splitSegments(text) {
@@ -77,8 +85,8 @@
       const hit = names.filter(n => has(all, n)).sort((a, b) => b.length - a.length)[0];
       return hit ? { code, len: hit.length } : null;
     }).filter(Boolean).sort((a, b) => b.len - a.len);
-    let order = provHits.length ? [provHits[0].code] : [];
-    if (!order.length) order = ["51", ...provinces.map(p => p[0]).filter(p => p !== "51")]; // Bali first, then the rest
+    // No province name: use the postal code, else Bali (our home market). Never scan the whole country (slow).
+    const order = provHits.length ? [provHits[0].code] : (postal && POSTAL[postal.slice(0, 2)]) || ["51"];
 
     let best = null;
     for (const code of order) {
@@ -164,14 +172,14 @@
     return out.text || out.coords ? out : null;
   }
   async function expandLink(u) {
-    if (!/^(https?:\/\/)(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple)\//i.test(u)) return u;
-    const r = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) });
+    if (!/^(https?:\/\/)(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple)\//i.test(u)) return { url: u };
+    const r = await timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) }, 9000);
     const b = await r.json().catch(() => ({}));
     if (!r.ok || !b.ok) throw new Error("link");
-    return b.url;
+    return b; // { url, place? } — the server also looks up the address of the pin
   }
   async function reverse(coords) {
-    const r = await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=id&lat=" + coords.lat + "&lon=" + coords.lng);
+    const r = await timed("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=id&lat=" + coords.lat + "&lon=" + coords.lng, {}, 6000);
     if (!r.ok) throw new Error("reverse");
     const j = await r.json(), a = j.address || {};
     const street = [a.road, a.house_number].filter(Boolean).join(" ");
@@ -208,7 +216,7 @@
     if (kind === "found") {
       status.innerHTML = '<span class="addr-found">✓ ' + esc(c("found")) + ":</span> " + esc(summary) + (msg ? ' <span class="addr-pin">· ' + esc(msg) + "</span>" : "") +
         ' <button type="button" class="addr-link" data-addr-edit>' + esc(c("edit")) + "</button>";
-    } else if (kind === "reading") status.innerHTML = '<span class="addr-reading">' + esc(c("reading")) + "</span>";
+    } else if (kind === "reading") status.innerHTML = '<span class="addr-reading"><span class="addr-spin" aria-hidden="true"></span>' + esc(msg || c("reading")) + "</span>";
     else if (kind === "warn") status.innerHTML = '<span class="addr-warn">' + esc(msg) + "</span>";
     else status.innerHTML = '<small class="field-hint">' + esc(c("hint")) + '</small> <button type="button" class="addr-link" data-addr-edit>' + esc(c("manual")) + "</button>";
   }
@@ -226,20 +234,25 @@
     if (!text || text === lastText) return;
     lastText = text;
     show("reading");
+    setTimeout(() => { if (id === run && status.querySelector(".addr-reading")) { run++; lastText = ""; show("warn", c("slow")); setCollapsed(false); } }, 15000);
     let coords = null, pinNote = "", street = null;
     try {
       const link = (text.match(/https?:\/\/\S+/) || [])[0];
       let addressText = text.replace(/https?:\/\/\S+/g, " ").trim();
       if (link) {
+        show("reading", c("opening"));
         let parsed = null;
-        try { parsed = parseMapUrl(await expandLink(link)); } catch (e) { parsed = null; }
+        let place = null;
+        try { const ex = await expandLink(link); parsed = parseMapUrl(ex.url); place = ex.place || null; } catch (e) { parsed = null; }
+        if (parsed && place && place.text) parsed.place = place;
         if (id !== run) return;
         if (!parsed && !addressText) { show("warn", c("linkFail")); setCollapsed(false); return; }
         if (parsed) {
           coords = parsed.coords;
           if (parsed.text && !/\d{5}|kec|kab|kota|regency|bali|jawa|java/i.test(addressText)) addressText = [addressText, parsed.text].filter(Boolean).join(", ");
           if (coords && !/(kec|kab|kota|regency|\b\d{5}\b)/i.test(addressText)) {
-            try { const rv = await reverse(coords); if (id !== run) return; addressText = [addressText, rv.text].filter(Boolean).join(", "); if (!street && rv.street) street = rv.street; } catch (e) { /* no reverse lookup */ }
+            show("reading", c("finding"));
+            try { const rv = parsed.place || await reverse(coords); if (id !== run) return; addressText = [addressText, rv.text].filter(Boolean).join(", "); if (!street && rv.street) street = rv.street; } catch (e) { /* no reverse lookup */ }
           }
         }
       }
@@ -261,7 +274,11 @@
 
   let timer = 0;
   box.addEventListener("paste", () => setTimeout(() => handle(box.value), 0));
-  box.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => handle(box.value), 700); });
+  box.addEventListener("input", () => {
+    clearTimeout(timer);
+    if (!box.value.trim()) { lastText = ""; run++; show(window.NLAddress.isComplete() ? "found" : "idle"); return; } // cleared: pasting the same text again works
+    timer = setTimeout(() => handle(box.value), 700);
+  });
   paste.addEventListener("click", e => { if (e.target.closest("[data-addr-edit]")) { setCollapsed(false); const p = form.elements.province; if (p) p.focus(); } });
   // Hidden required dropdowns would block the form silently: open them when the browser complains.
   form.addEventListener("invalid", e => { if (collapsed && e.target.closest && e.target.closest("[data-addr-area]")) setCollapsed(false); }, true);
