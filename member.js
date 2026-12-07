@@ -76,6 +76,10 @@
   const t = (k, v) => String(COPY[lang()][k] ?? COPY.en[k] ?? k).replace("{name}", v ?? "");
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } } };
+  /* "Seen" lasts for this visit only (sessionStorage): guests see the welcome popup again on their next visit.
+     Signed-in members never see it. Removes the old forever-flag so everyone who closed it once sees it again. */
+  const visit = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: k => { try { sessionStorage.setItem(k, "1"); } catch (e) { /* private mode */ } } };
+  try { localStorage.removeItem(SEEN); } catch (e) { /* ignore */ }
 
   /* ---------- member state ---------- */
   function tokenExpired(token) {
@@ -188,7 +192,7 @@
         ? { action: "member_signup", name: data.name, maps_link: data.maps_link, address_detail: data.address_detail, phone: data.phone, email: data.email, password: data.password, website: data.website }
         : { action: "member_login", email: data.email, password: data.password };
       const r = await api(body);
-      store.set(SEEN, "1");
+      visit.set(SEEN);
       save({ token: r.token, member: r.member });
       step = kind === "signup" ? "thanks" : "back"; render();
     } catch (e) {
@@ -199,8 +203,8 @@
 
   dialog.addEventListener("click", async e => {
     const el = e.target;
-    if (el === dialog || el.closest("[data-close]")) { store.set(SEEN, "1"); close(); return; }
-    if (el.closest("[data-guest]")) { store.set(SEEN, "1"); close(); return; }
+    if (el === dialog || el.closest("[data-close]")) { visit.set(SEEN); close(); return; }
+    if (el.closest("[data-guest]")) { visit.set(SEEN); close(); return; }
     const s = el.closest("[data-step]"); if (s) { step = s.dataset.step; render(); return; }
     const l = el.closest("[data-lang]");
     if (l && langSel) { langSel.value = l.dataset.lang; langSel.dispatchEvent(new Event("change", { bubbles: true })); render(); return; }
@@ -208,7 +212,7 @@
     if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); } catch (err) { /* ignore */ } c.textContent = t("copied"); setTimeout(() => { c.textContent = t("copy"); }, 1600); }
   });
   dialog.addEventListener("submit", e => { e.preventDefault(); submit(e.target); });
-  dialog.addEventListener("cancel", () => store.set(SEEN, "1"));
+  dialog.addEventListener("cancel", () => visit.set(SEEN));
   if (langSel) langSel.addEventListener("change", () => { if (dialog.open && !dialog.querySelector("form")) render(); renderMenuItem(); });
 
   /* ---------- header menu item ---------- */
@@ -240,5 +244,5 @@
     open, signOut: () => save(null)
   };
   emit();
-  if (!state && !store.get(SEEN) && !/[?&]theme-preview=1/.test(location.search)) setTimeout(() => open("choose"), 900);
+  if (!state && !visit.get(SEEN) && !/[?&]theme-preview=1/.test(location.search)) setTimeout(() => open("choose"), 900);
 })();
