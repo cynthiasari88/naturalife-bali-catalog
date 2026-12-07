@@ -204,3 +204,16 @@ html body .site-header select{min-height:38px}
 /* One logo everywhere: the fixed Naturalife logo wins over any logo added from settings */
 html body .site-header .brand-fixed-logo{display:block;object-fit:contain}
 .site-header .brand:has(.brand-fixed-logo) .brand-logo-image,.site-header .brand:has(.brand-fixed-logo) .brand-mark{display:none!important}
+/* Product cards: name · pack size · diet badges (product-labels.js) */
+.product-info h3{margin:8px 0 4px}
+.product-pack{margin:0;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.2px}
+.diet-badges{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 0;padding:0;list-style:none}
+.diet-badge{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:20px;padding:0 7px;border-radius:999px;font:700 9.5px/1 var(--sans,"DM Sans",Arial,sans-serif);letter-spacing:.6px;border:1px solid}
+.diet-badge abbr{text-decoration:none;cursor:help}
+.diet-badge.tone-green{color:#2f6a45;background:#e9f3eb;border-color:#bcd9c4}
+.diet-badge.tone-gold{color:#8a6416;background:#fbf3df;border-color:#ecd8a6}
+.diet-badge.tone-blue{color:#3c5a78;background:#eaf1f7;border-color:#c5d6e6}
+.diet-badge.tone-red{color:#9a3d2c;background:#f9ebe7;border-color:#ebc6bc}
+.diet-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 16px;font-size:11.5px;color:var(--muted)}
+.diet-legend span{display:inline-flex;align-items:center;gap:5px}
+.diet-legend[hidden]{display:none}

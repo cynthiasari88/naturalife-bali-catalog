@@ -145,3 +145,20 @@
 }
 @media(max-width:860px){.pc-panel{padding:20px 16px}}
 @media(prefers-reduced-motion:reduce){.pc-stat,.pc-card,.pc-switch span,.pc-switch span::after,.pc-toast{transition:none}}
+/* Diet labels (product-labels.js / admin-labels.js) */
+.diet-badges{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0;padding:0;list-style:none}
+.diet-badge{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:19px;padding:0 6px;border-radius:999px;font:700 9px/1 inherit;font-family:inherit;letter-spacing:.5px;border:1px solid}
+.diet-badge abbr{text-decoration:none}
+.diet-badge.tone-green{color:#2f6a45;background:#e9f3eb;border-color:#bcd9c4}
+.diet-badge.tone-gold{color:#8a6416;background:#fbf3df;border-color:#ecd8a6}
+.diet-badge.tone-blue{color:#3c5a78;background:#eaf1f7;border-color:#c5d6e6}
+.diet-badge.tone-red{color:#9a3d2c;background:#f9ebe7;border-color:#ebc6bc}
+.form-grid .diet-picker{grid-column:1/-1}
+.diet-picker{border:1px solid #e3e5dc;border-radius:12px;padding:12px 14px 10px;margin:0;min-width:0}
+.diet-picker legend{padding:0 6px;font-weight:700;font-size:13px}
+.diet-picker legend small{font-weight:400;color:#7b857e;margin-left:4px}
+.diet-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 12px}
+.form-grid .diet-option{display:flex!important;flex-direction:row!important;align-items:center;gap:7px;font-size:12.5px;font-weight:500;cursor:pointer;margin:0!important}
+.diet-option input{width:auto!important;margin:0}
+.diet-hint{margin:8px 0 0;font-size:12px;color:#7b857e}
+.diet-reset{border:0;background:none;padding:0;color:#244b3c;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}

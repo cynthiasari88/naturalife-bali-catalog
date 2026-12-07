@@ -24,6 +24,7 @@ async function loadProducts() {
     const response = await fetch(SUPABASE_URL + "/rest/v1/store_catalog?select=id,name,category,weight,price,short_description,image_url,featured,stock_quantity,stock_status&active=eq.true&order=featured.desc,name.asc", { headers: AUTH });
     if (!response.ok) throw new Error("Catalog request failed: " + response.status);
     products = (await response.json()).filter(p => p && p.id && p.name);
+    if (window.NLLabels) await window.NLLabels.load();
     renderFilters(); renderProducts(); renderCart();
   } catch (error) {
     console.error(error);
@@ -46,16 +47,29 @@ function renderProducts() {
     [p.name, p.category, p.short_description, p.weight].join(" ").toLowerCase().includes(q));
   const grid = $("#product-grid");
   if (!list.length) { grid.innerHTML = '<p class="catalog-note">' + esc(t("noProducts")) + "</p>"; return; }
+  const L = window.NLLabels || { packSize: p => p.weight || "", badges: () => "", labelsFor: () => [], name: k => k };
+  renderLegend(list, L);
   grid.innerHTML = list.map(p => {
     const out = Number(p.stock_quantity) <= 0;
     const visual = p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy">' : esc(p.name.slice(0, 2).toUpperCase());
     return '<article class="product-card"><div class="product-visual">' + visual + '</div><div class="product-info">' +
       '<span class="product-category">' + esc(p.category || "Other") + "</span><h3>" + esc(p.name) + "</h3>" +
-      '<p class="product-desc">' + esc(p.short_description || "") + (p.weight ? " · " + esc(p.weight) : "") + "</p>" +
+      (L.packSize(p) ? '<p class="product-pack">' + esc(L.packSize(p)) + "</p>" : "") + L.badges(p, lang) +
       '<div class="product-bottom"><span class="price">' + money(p.price) + "</span>" +
       '<button class="add-button" data-add="' + esc(p.id) + '" ' + (out ? "disabled" : "") + ">" +
       (out ? esc(t("unavailable")) : esc(t("add")) + " +") + "</button></div></div></article>";
   }).join("");
+}
+
+/** One line explaining the diet badges that appear in the current list. */
+function renderLegend(list, L) {
+  const grid = $("#product-grid");
+  let el = document.getElementById("diet-legend");
+  if (!el) { el = document.createElement("p"); el.id = "diet-legend"; el.className = "diet-legend"; grid.parentNode.insertBefore(el, grid); }
+  const used = new Set(list.flatMap(p => L.labelsFor(p).slice(0, 4)));
+  const keys = (L.ORDER || []).filter(k => used.has(k));
+  el.hidden = !keys.length;
+  el.innerHTML = keys.map(k => '<span><b class="diet-badge tone-' + L.DEFS[k].tone + '">' + k + "</b> " + esc(L.name(k, lang)) + "</span>").join("");
 }
 
 function cartTotal() {

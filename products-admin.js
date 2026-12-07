@@ -52,7 +52,7 @@
   function listRow(p) {
     return '<div class="pc-row' + (p.active ? "" : " is-hidden") + '" data-row="' + esc(p.id) + '">' +
       '<div class="pc-prod">' + thumb(p, "pc-thumb") + '<div class="pc-name"><strong>' + esc(p.name) + "</strong>" + featured(p) +
-      "<small>" + esc(p.weight || "") + (p.category ? '<span class="pc-sub-cat">' + (p.weight ? " · " : "") + esc(p.category) + "</span>" : "") + "</small></div></div>" +
+      "<small>" + esc((window.NLLabels ? NLLabels.packSize(p) : p.weight) || "") + (p.category ? '<span class="pc-sub-cat">' + (p.weight ? " · " : "") + esc(p.category) + "</span>" : "") + "</small>" + (window.NLLabels ? NLLabels.badges(p, "en", 8) : "") + "</div></div>" +
       '<div class="pc-cat"><span class="pc-pill">' + esc(p.category || "—") + "</span></div>" +
       '<div class="pc-price">' + fmt(p.price) + "</div>" +
       "<div>" + stepper(p) + "</div>" +
@@ -63,7 +63,7 @@
     return '<article class="pc-card' + (p.active ? "" : " is-hidden") + '" data-row="' + esc(p.id) + '">' +
       '<div class="pc-card-media">' + thumb(p, "pc-card-img") + featured(p) + (p.active ? "" : '<span class="pc-badge hid">Hidden</span>') + "</div>" +
       '<div class="pc-card-body"><small class="pc-card-cat">' + esc(p.category || "") + "</small><h3>" + esc(p.name) + "</h3>" +
-      '<div class="pc-card-meta"><span class="pc-price">' + fmt(p.price) + "</span><span>" + esc(p.weight || "") + "</span></div>" +
+      '<div class="pc-card-meta"><span class="pc-price">' + fmt(p.price) + "</span><span>" + esc((window.NLLabels ? NLLabels.packSize(p) : p.weight) || "") + "</span></div>" + (window.NLLabels ? NLLabels.badges(p, "en", 8) : "") +
       stepper(p) + '<div class="pc-card-foot">' + visSwitch(p) + editBtn(p) + "</div></div></article>";
   }
 
