@@ -14,10 +14,10 @@
   const COPY = {
     en: { title: "Paste your address", ph: "Paste the address or the share link from Google Maps / Apple Maps", hint: "We fill in the area, street and postal code for you.",
       reading: "Reading your address…", opening: "Opening your map link…", finding: "Finding the area of your pin…", slow: "This is taking too long — please choose the area below, or paste the address text instead of the link.", found: "Area found", edit: "Change area", manual: "Choose the area yourself", notFound: "We couldn't recognise the area — please choose it below.",
-      partial: "Please check the district below.", linkFail: "We couldn't open that link — paste the address text instead, or choose the area below.", pinSet: "delivery pin set from your map link" },
+      partial: "Please check the district below.", linkFail: "We couldn't open that link. In Google Maps, tap the address → Copy address, and paste it here — or choose the area below.", pinSet: "delivery pin set from your map link" },
     id: { title: "Tempel alamat Anda", ph: "Tempel alamat atau link bagikan dari Google Maps / Apple Maps", hint: "Kami isi otomatis wilayah, jalan dan kode posnya.",
       reading: "Membaca alamat Anda…", opening: "Membuka link peta Anda…", finding: "Mencari wilayah titik lokasi Anda…", slow: "Terlalu lama — silakan pilih wilayah di bawah, atau tempel teks alamatnya.", found: "Wilayah ditemukan", edit: "Ubah wilayah", manual: "Pilih wilayah sendiri", notFound: "Wilayah belum dikenali — silakan pilih di bawah.",
-      partial: "Mohon cek kecamatan di bawah.", linkFail: "Link tidak bisa dibuka — tempel teks alamatnya, atau pilih wilayah di bawah.", pinSet: "titik lokasi diambil dari link peta Anda" },
+      partial: "Mohon cek kecamatan di bawah.", linkFail: "Link tidak bisa dibuka. Di Google Maps, ketuk alamatnya → Salin alamat, lalu tempel di sini — atau pilih wilayah di bawah.", pinSet: "titik lokasi diambil dari link peta Anda" },
     ru: { title: "Вставьте адрес", ph: "Вставьте адрес или ссылку из Google Maps / Apple Maps", hint: "Мы сами заполним район, улицу и индекс.",
       reading: "Читаем адрес…", opening: "Открываем ссылку…", finding: "Ищем район по точке…", slow: "Слишком долго — выберите район ниже или вставьте текст адреса.", found: "Район найден", edit: "Изменить район", manual: "Выбрать район вручную", notFound: "Не удалось распознать район — выберите его ниже.",
       partial: "Проверьте район ниже.", linkFail: "Не удалось открыть ссылку — вставьте текст адреса или выберите район ниже.", pinSet: "точка доставки взята из ссылки" }
@@ -173,11 +173,14 @@
   }
   async function expandLink(u) {
     if (!/^(https?:\/\/)(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple)\//i.test(u)) return { url: u };
-    const r = await timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) }, 9000);
+    const r = await timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) }, 8000);
     const b = await r.json().catch(() => ({}));
+    dbg.server = (b.v || "old server") + " " + (b.ms != null ? b.ms + "ms" : "");
     if (!r.ok || !b.ok) throw new Error("link");
     return b; // { url, place? } — the server also looks up the address of the pin
   }
+  const DEBUG = /[?&#]debug=1/.test(location.href);
+  let dbg = {};
   async function reverse(coords) {
     const r = await timed("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=id&lat=" + coords.lat + "&lon=" + coords.lng, {}, 6000);
     if (!r.ok) throw new Error("reverse");
@@ -212,6 +215,10 @@
     form.classList.toggle("addr-collapsed", on);
   }
   function show(kind, msg) {
+    showInner(kind, msg);
+    if (DEBUG && kind !== "reading" && dbg.t0) status.insertAdjacentHTML("beforeend", '<br><code class="addr-debug">' + esc(JSON.stringify({ ...dbg, total: ((Date.now() - dbg.t0) / 1000).toFixed(1) + "s", t0: undefined })) + "</code>");
+  }
+  function showInner(kind, msg) {
     const summary = window.NLAddress.summary();
     if (kind === "found") {
       status.innerHTML = '<span class="addr-found">✓ ' + esc(c("found")) + ":</span> " + esc(summary) + (msg ? ' <span class="addr-pin">· ' + esc(msg) + "</span>" : "") +
@@ -234,6 +241,7 @@
     if (!text || text === lastText) return;
     lastText = text;
     show("reading");
+    dbg = { t0: Date.now() };
     setTimeout(() => { if (id === run && status.querySelector(".addr-reading")) { run++; lastText = ""; show("warn", c("slow")); setCollapsed(false); } }, 15000);
     let coords = null, pinNote = "", street = null;
     try {
@@ -243,7 +251,8 @@
         show("reading", c("opening"));
         let parsed = null;
         let place = null;
-        try { const ex = await expandLink(link); parsed = parseMapUrl(ex.url); place = ex.place || null; } catch (e) { parsed = null; }
+        try { const ex = await expandLink(link); parsed = parseMapUrl(ex.url); place = ex.place || null; } catch (e) { parsed = null; dbg.err = String(e && e.name || e); }
+        dbg.link = ((Date.now() - dbg.t0) / 1000).toFixed(1) + "s";
         if (parsed && place && place.text) parsed.place = place;
         if (id !== run) return;
         if (!parsed && !addressText) { show("warn", c("linkFail")); setCollapsed(false); return; }
@@ -252,7 +261,8 @@
           if (parsed.text && !/\d{5}|kec|kab|kota|regency|bali|jawa|java/i.test(addressText)) addressText = [addressText, parsed.text].filter(Boolean).join(", ");
           if (coords && !/(kec|kab|kota|regency|\b\d{5}\b)/i.test(addressText)) {
             show("reading", c("finding"));
-            try { const rv = parsed.place || await reverse(coords); if (id !== run) return; addressText = [addressText, rv.text].filter(Boolean).join(", "); if (!street && rv.street) street = rv.street; } catch (e) { /* no reverse lookup */ }
+            const t1 = Date.now();
+            try { const rv = parsed.place || await reverse(coords); dbg.osm = ((Date.now() - t1) / 1000).toFixed(1) + "s"; if (id !== run) return; addressText = [addressText, rv.text].filter(Boolean).join(", "); if (!street && rv.street) street = rv.street; } catch (e) { /* no reverse lookup */ }
           }
         }
       }
