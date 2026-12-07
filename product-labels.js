@@ -71,12 +71,18 @@
 
   /* ---------- saved choices (admin) ---------- */
   let saved = {}; // { productId: ["VGN","GF"] }
+  let shipGrams = {}; // { productId: 900 } — shipping weight per item, set in the admin
   let ready = null;
   function load(force) {
     if (ready && !force) return ready;
     ready = fetch(URL_ + "/rest/v1/store_homepage_pages?select=page_schema&slug=eq." + SLUG + "&limit=1", { headers: { apikey: KEY, Authorization: "Bearer " + KEY }, cache: "no-store" })
       .then(r => (r.ok ? r.json() : []))
-      .then(rows => { const l = rows && rows[0] && rows[0].page_schema && rows[0].page_schema.labels; saved = l && typeof l === "object" ? l : {}; return saved; })
+      .then(rows => {
+        const ps = (rows && rows[0] && rows[0].page_schema) || {};
+        saved = ps.labels && typeof ps.labels === "object" ? ps.labels : {};
+        shipGrams = ps.ship_grams && typeof ps.ship_grams === "object" ? ps.ship_grams : {};
+        return saved;
+      })
       .catch(() => saved);
     return ready;
   }
@@ -109,5 +115,6 @@
       '<li class="diet-badge tone-' + DEFS[k].tone + '" title="' + esc(name(k, lang)) + '"><abbr title="' + esc(name(k, lang)) + '">' + k + "</abbr></li>").join("") + "</ul>" : "";
   }
 
-  window.NLLabels = { DEFS, ORDER, SLUG, suggest, load, labelsFor, isSaved, saved: () => saved, setSaved: s => { saved = s || {}; }, packSize, badges, name };
+  window.NLLabels = { DEFS, ORDER, SLUG, suggest, load, labelsFor, isSaved, saved: () => saved, setSaved: s => { saved = s || {}; },
+    shipGrams: () => shipGrams, setShipGrams: m => { shipGrams = m || {}; }, packSize, badges, name };
 })();
