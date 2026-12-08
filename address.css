@@ -103,3 +103,7 @@
 .pickup-card a{font-size:13px;font-weight:700;color:var(--green,#244b3c)}
 .pickup-card small{font-size:12px;color:var(--muted,#78837b)}
 @media(max-width:480px){.fulfil-options{grid-template-columns:1fr}}
+[data-addr=whatsapp][data-optional]::after{content:" " attr(data-optional);font-weight:400;color:var(--muted,#78837b)}
+.pickup-phone-hint[hidden],[data-addr=whatsappHint][hidden]{display:none}
+.pickup-card .pickup-place{font-size:13.5px}
+.pickup-card .pickup-place b{color:var(--ink,#2b2420)}
