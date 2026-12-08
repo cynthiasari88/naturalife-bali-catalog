@@ -11,12 +11,15 @@
   const COPY = {
     en: { q: "How would you like to get your order?", delivery: "Delivery", deliveryNote: "We send it to your address", pickup: "Self pickup", pickupNote: "Collect at our store in Sanur · free",
       cardTitle: "Pick up at Naturalife Bali", inside: "Our store is inside", map: "Open in Google Maps", cardNote: "No delivery fee. If you leave your WhatsApp, we'll message you when your order is ready.",
+      when: "When will you pick it up?", asap: "Immediately", asapNote: "as soon as it's ready", later: "At a certain time", today: "today", tomorrow: "tomorrow", timeLabel: "Pickup time (24-hour)",
       optional: "(optional)", phoneHint: "Optional for self pickup — add it if you'd like a message when your order is ready." },
     id: { q: "Bagaimana Anda ingin menerima pesanan?", delivery: "Dikirim", deliveryNote: "Kami kirim ke alamat Anda", pickup: "Ambil sendiri", pickupNote: "Ambil di toko kami di Sanur · gratis",
       cardTitle: "Ambil di Naturalife Bali", inside: "Toko kami ada di dalam", map: "Buka di Google Maps", cardNote: "Tanpa ongkir. Jika Anda isi WhatsApp, kami kabari saat pesanan siap diambil.",
+      when: "Kapan Anda akan mengambil?", asap: "Segera", asapNote: "setelah pesanan siap", later: "Jam tertentu", today: "hari ini", tomorrow: "besok", timeLabel: "Jam pengambilan (24 jam)",
       optional: "(opsional)", phoneHint: "Opsional untuk ambil sendiri — isi jika ingin dikabari saat pesanan siap." },
     ru: { q: "Как вы хотите получить заказ?", delivery: "Доставка", deliveryNote: "Привезём по вашему адресу", pickup: "Самовывоз", pickupNote: "Заберите в нашем магазине в Сануре · бесплатно",
       cardTitle: "Самовывоз из Naturalife Bali", inside: "Наш магазин находится внутри", map: "Открыть в Google Maps", cardNote: "Без оплаты доставки. Если оставите WhatsApp, напишем, когда заказ будет готов.",
+      when: "Когда вы заберёте заказ?", asap: "Сразу", asapNote: "как только будет готов", later: "В определённое время", today: "сегодня", tomorrow: "завтра", timeLabel: "Время (24 часа)",
       optional: "(необязательно)", phoneHint: "Для самовывоза необязательно — оставьте, если хотите получить сообщение о готовности." }
   };
   const langSel = document.getElementById("language");
@@ -35,7 +38,14 @@
   box.innerHTML = '<legend data-f="q"></legend><div class="fulfil-options">' +
     '<label class="fulfil-option"><input type="radio" name="fulfillment" value="delivery"><span class="fulfil-icon" aria-hidden="true">🚚</span><span><strong data-f="delivery"></strong><small data-f="deliveryNote"></small></span></label>' +
     '<label class="fulfil-option"><input type="radio" name="fulfillment" value="pickup"><span class="fulfil-icon" aria-hidden="true">🏬</span><span><strong data-f="pickup"></strong><small data-f="pickupNote"></small></span></label></div>' +
-    '<div class="pickup-card" data-pickup-card hidden><strong data-f="cardTitle"></strong><p class="pickup-place"><span data-f="inside"></span> <b>' + STORE.place + '</b></p><p>' + STORE.address + '</p><a href="' + STORE.map + '" target="_blank" rel="noopener" data-f="map"></a><small data-f="cardNote"></small></div>';
+    '<div class="pickup-card" data-pickup-card hidden><strong data-f="cardTitle"></strong><p class="pickup-place"><span data-f="inside"></span> <b>' + STORE.place + '</b></p><p>' + STORE.address + '</p><a href="' + STORE.map + '" target="_blank" rel="noopener" data-f="map"></a><small data-f="cardNote"></small>' +
+    '<div class="pickup-when"><span class="pickup-when-q" data-f="when"></span><div class="pickup-when-opts">' +
+    '<label class="pw-opt"><input type="radio" name="pickup_when" value="asap" checked><span><b data-f="asap"></b> <small data-f="asapNote"></small></span></label>' +
+    '<label class="pw-opt"><input type="radio" name="pickup_when" value="later"><span><b data-f="later"></b></span></label></div>' +
+    '<div class="pickup-time" data-pickup-time hidden><span data-f="timeLabel"></span><div class="pt-row">' +
+    '<select name="pickup_hour" aria-label="Hour">' + Array.from({ length: 24 }, (_, h) => '<option value="' + String(h).padStart(2, "0") + '">' + String(h).padStart(2, "0") + "</option>").join("") + "</select>" +
+    '<b>:</b><select name="pickup_minute" aria-label="Minute">' + Array.from({ length: 12 }, (_, i) => '<option value="' + String(i * 5).padStart(2, "0") + '">' + String(i * 5).padStart(2, "0") + "</option>").join("") + "</select>" +
+    '<small class="pt-day" data-pt-day></small></div></div></div></div>';
   const anchor = form.querySelector(".addr-paste") || form.querySelector("[data-addr-cascade]") || byName("street");
   anchor.insertAdjacentElement("beforebegin", box);
 
@@ -80,6 +90,7 @@
   }
   function paint() {
     [...box.querySelectorAll("[data-f]"), phoneHint].forEach(el => { el.textContent = c(el.dataset.f); });
+    if (typeof later === "function" && later()) paintDay();
     if (optTag.dataset.optional) optTag.dataset.optional = c("optional");
   }
 
@@ -90,7 +101,26 @@
   const checkoutBtn = document.getElementById("checkout-button");
   if (checkoutBtn) checkoutBtn.addEventListener("click", () => setTimeout(() => apply(mode, true), 60));
 
-  window.NLFulfillment = { isPickup: () => mode === "pickup", mode: () => mode, set: m => apply(m), store: STORE };
+  /* ---------- pickup time ---------- */
+  const timeBox = box.querySelector("[data-pickup-time]"), hourSel = box.querySelector("[name=pickup_hour]"), minSel = box.querySelector("[name=pickup_minute]");
+  function defaultTime() { // about 1 hour from now, rounded up to 15 minutes
+    const d = new Date(Date.now() + 60 * 60000), m = Math.ceil(d.getMinutes() / 15) * 15;
+    d.setMinutes(m, 0, 0);
+    hourSel.value = String(d.getHours()).padStart(2, "0"); minSel.value = String(d.getMinutes()).padStart(2, "0");
+  }
+  const isTomorrow = () => { const now = new Date(); return Number(hourSel.value) * 60 + Number(minSel.value) <= now.getHours() * 60 + now.getMinutes(); };
+  function paintDay() { box.querySelector("[data-pt-day]").textContent = "(" + c(isTomorrow() ? "tomorrow" : "today") + ")"; }
+  const later = () => (box.querySelector("[name=pickup_when]:checked") || {}).value === "later";
+  box.addEventListener("change", e => {
+    if (e.target.name === "pickup_when") { timeBox.hidden = !later(); if (later()) paintDay(); }
+    if (e.target.name === "pickup_hour" || e.target.name === "pickup_minute") paintDay();
+  });
+  defaultTime();
+  /** "ASAP", "HH:MM" (today) or "HH:MM+1" (tomorrow), 24-hour. */
+  const pickupTime = () => (later() ? hourSel.value + ":" + minSel.value + (isTomorrow() ? "+1" : "") : "ASAP");
+
+  window.NLFulfillment = {
+    pickupTime, isPickup: () => mode === "pickup", mode: () => mode, set: m => apply(m), store: STORE };
   paint();
   apply(mode, true);
 })();

@@ -27,10 +27,15 @@
     const rest = (tag ? lines.slice(1) : lines);
     const pinLine = rest.find(l => /^\[Pin lokasi: https:\/\/maps\.google\.com\/\?q=[-0-9.,]+\]$/.test(l.trim()));
     const pin = pinLine ? pinLine.trim().slice(13, -1) : "";
-    const system = l => l === pinLine || /^\[(Voucher [A-Z0-9-]+: -Rp [\d.]+|Ongkir .+|Member: .+|Member discount \d+%: -Rp [\d.]+|Member shipping discount: -Rp [\d.]+|Self pickup: .+|Pin lokasi: .+)\]$/.test(l.trim());
+    const system = l => l === pinLine || /^\[(Voucher [A-Z0-9-]+: -Rp [\d.]+|Ongkir .+|Member: .+|Member discount \d+%: -Rp [\d.]+|Member shipping discount: -Rp [\d.]+|Self pickup: .+|Pin lokasi: .+|Pickup time: \d\d:\d\d( tomorrow)?|Pickup: immediately)\]$/.test(l.trim());
     return { service: tag ? tag[1] : "", pin, notes: rest.filter(l => !system(l)).join("\n").trim() };
   }
 
+  /** Self pickup ticket (pickup-ticket.js) from the saved order. */
+  function ticketData(o, total) {
+    return { order_number: o.order_number, name: o.customer_name, items: (o.items || []).map(i => ({ name: i.name, qty: i.qty, line_total: i.line_total })),
+      subtotal: o.subtotal, discount: Number(o.discount) || 0, percent: o.discount_percent || 0, total, pickup_time: o.pickup_time || "ASAP" };
+  }
   function render(o) {
     const status = TXT.status[o.payment_status] ? o.payment_status : "unpaid";
     const feeKnown = o.delivery_fee > 0 || !!o.pickup;
@@ -57,7 +62,7 @@
       "<div><span>" + esc(o.pickup ? TXT.pickup : TXT.shipping) + "</span><span>" + (o.pickup ? esc(TXT.free) : feeKnown ? esc(money(o.delivery_fee)) : esc(TXT.feePending)) + "</span></div>" +
       (shipDiscNow ? '<div class="disc"><span>' + esc(TXT.memberShip) + "</span><span>−" + esc(money(shipDiscNow)) + "</span></div>" : "") +
       '<div class="grand"><span>' + esc(TXT.total) + "</span><span>" + esc(money(total)) + "</span></div></div>" +
-      (o.pickup ? '<p class="pay-note">🏬 ' + esc(TXT.pickupAt) + "</p>" : "") +
+      (o.pickup ? '<p class="pay-note">🏬 ' + esc(TXT.pickupAt) + (window.NLTicket && o.pickup_time ? "<br>⏰ " + esc(NLTicket.text(L, "pickup") + ": " + NLTicket.when(o.pickup_time, L)) : "") + "</p>" : "") +
       (shipDisc && !feeKnown ? '<p class="pay-note">' + esc(TXT.memberShipLater.replace("{amt}", shipDisc.toLocaleString("id-ID"))) + "</p>" : "") +
       (notes ? '<div class="notes"><strong>' + esc(TXT.notes) + ":</strong> " + esc(notes) + "</div>" : "") +
       '<section class="thanks"><h2>' + esc(TXT.thanksTitle.replace("{name}", firstName)) + "</h2><p>" + esc(TXT.thanksText) + "</p>" +
@@ -65,7 +70,9 @@
       (status === "paid" ? "" :
         '<section class="pay no-pdf"><h2>' + esc(TXT.payHow) + "</h2>" + P.methodsHtml(L, o.payment_method === "bank_transfer" ? "bank_transfer" : "qris", total) +
         (feeKnown ? "" : '<p class="pay-note warn">' + esc(P.t(L, "feePendingNote")) + "</p>") + '<div class="pay-paid"></div></section>') +
-      '<p class="foot">' + esc(TXT.contact) + "</p></article>";
+      '<p class="foot">' + esc(TXT.contact) + "</p></article>" +
+      (o.pickup && window.NLTicket ? '<div class="no-pdf tk-invoice">' + NLTicket.block(ticketData(o, total), L) + "</div>" : "");
+    if (o.pickup && window.NLTicket) NLTicket.bind(root, ticketData(o, total), L);
 
     let method = o.payment_method === "bank_transfer" ? "bank_transfer" : "qris";
     P.bindCopy(root);

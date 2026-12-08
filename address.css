@@ -107,3 +107,18 @@
 .pickup-phone-hint[hidden],[data-addr=whatsappHint][hidden]{display:none}
 .pickup-card .pickup-place{font-size:13.5px}
 .pickup-card .pickup-place b{color:var(--ink,#2b2420)}
+/* pickup time */
+.pickup-when{display:grid;gap:8px;margin-top:10px;padding-top:12px;border-top:1px dashed #c9d8c9}
+.pickup-when-q{font-weight:700;font-size:13.5px;color:var(--ink,#2b2420)}
+.pickup-when-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pw-opt{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;padding:10px 12px;border:1.5px solid var(--line,#e2ddd2);border-radius:12px;background:#fff;cursor:pointer;font-size:13.5px}
+.pw-opt input{width:auto!important;margin:0;accent-color:#2f6a45}
+.pw-opt:has(input:checked){border-color:#2f6a45;background:#eef6ef}
+.pw-opt small{color:var(--muted,#78837b)}
+.pickup-time{display:grid;gap:6px;font-size:13px;color:var(--muted,#78837b)}
+.pickup-time[hidden]{display:none}
+.pt-row{display:flex;align-items:center;gap:8px}
+.pt-row select{width:84px!important;font-size:18px;font-weight:700;text-align:center;padding:8px 10px}
+.pt-row b{font-size:20px;color:var(--ink,#2b2420)}
+.pt-day{font-size:12.5px}
+@media(max-width:420px){.pickup-when-opts{grid-template-columns:1fr}}

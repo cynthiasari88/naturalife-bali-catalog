@@ -41,12 +41,17 @@
       '<div class="pay-line"><span>' + e(P.t(L, "subtotal")) + "</span><span>" + e(P.money(o.subtotal)) + "</span></div>" +
       (o.discount ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "voucherDiscount")) + (o.percent ? " (" + o.percent + "%)" : "") + "</span><span>−" + e(P.money(o.discount)) + "</span></div>" : "") +
       '<div class="pay-line"><span>' + e(P.t(L, "shipping")) + (o.courier ? " · " + e(o.courier) : "") + "</span><span>" + (o.pickup ? e(P.t(L, "free")) : o.feeKnown ? e(P.money(o.fee)) : e(P.t(L, "shippingPending"))) + "</span></div>" +
-      (o.pickup ? '<p class="pay-note">🏬 ' + e(P.t(L, "pickupAt")) + "</p>" : "") +
+      (o.pickup ? '<p class="pay-note">🏬 ' + e(P.t(L, "pickupAt")) + "<br>⏰ " + e(window.NLTicket ? NLTicket.text(L, "pickup") + ": " + NLTicket.when(o.pickupTime, L) : "") + "</p>" : "") +
       (o.feeKnown && o.shipDisc ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "memberShip")) + "</span><span>−" + e(P.money(Math.min(o.shipDisc, o.fee))) + "</span></div>" : "") +
       '<div class="pay-line pay-total"><span>' + e(P.t(L, "total")) + "</span><strong>" + e(P.money(amountDue(o))) + "</strong></div>" +
       (o.feeKnown ? "" : '<p class="pay-note warn">' + e(P.t(L, "feeLaterNote", { courier: o.courier || "" })) + (o.shipDisc ? " " + e(P.t(L, "memberShipLater")) : "") + "</p>") + "</div>";
   }
 
+  /** What goes on the self pickup ticket (same numbers as the summary). */
+  function ticketData(o, r) {
+    return { order_number: r.order_number, name: (o.payload && o.payload.customer_name) || "", items: o.items, subtotal: o.subtotal,
+      discount: o.discount || 0, percent: o.percent || 0, total: amountDue(o), pickup_time: o.pickupTime || "ASAP" };
+  }
   function render() {
     const o = current, L = lang();
     if (o.stage === "done") {
@@ -54,8 +59,10 @@
       const href = "invoice.html?o=" + encodeURIComponent(r.order_number) + "&t=" + encodeURIComponent(r.token) + "&lang=" + L;
       panel.innerHTML = head(L, P.t(L, "paymentEyebrow"), P.t(L, "orderDoneTitle", { n: r.order_number })) +
         '<p class="pay-note ok">' + e(P.t(L, "orderDoneText")) + "</p>" + summary(L, o) +
+        (o.pickup && window.NLTicket ? NLTicket.block(ticketData(o, r), L) : "") +
         '<div class="pay-actions"><a class="pay-invoice" href="' + e(href) + '" target="_blank" rel="noopener">' + e(P.t(L, "invoice")) + " ↗</a>" +
         '<button type="button" class="pay-done">' + e(P.t(L, "done")) + "</button></div>";
+      if (o.pickup && window.NLTicket) NLTicket.bind(panel, ticketData(o, r), L);
     } else {
       const sending = o.stage === "sending";
       panel.innerHTML = head(L, P.t(L, "paymentEyebrow"), P.t(L, "payTitle")) +
@@ -120,7 +127,7 @@
       current = {
         discount: V ? V.discount(sub) : 0, percent: V && V.percent ? V.percent(sub) : 0,
         shipDisc: member && !pickup ? 2000 : 0, // taken off the shipping fee (never more than the fee)
-        pickup,
+        pickup, pickupTime: pickup ? String(payload.pickup_time || "ASAP") : "",
         payload, items, courier,
         subtotal: items.reduce((sum, i) => sum + i.line_total, 0),
         fee: ship && !pickup ? Number(ship.price) || 0 : 0, feeKnown: !!ship || pickup,

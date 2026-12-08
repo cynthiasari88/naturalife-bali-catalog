@@ -233,7 +233,7 @@
   window.NLShipping = {
     /** Fields to merge into the order payload. */
     payload() {
-      if (isPickup()) return { fulfillment: "pickup" };
+      if (isPickup()) return { fulfillment: "pickup", pickup_time: window.NLFulfillment.pickupTime ? window.NLFulfillment.pickupTime() : "ASAP" };
       const o = selectedOption();
       if (!o) return {};
       const pin = state.coords && isBali() ? { latitude: state.coords.lat, longitude: state.coords.lng } : {};
