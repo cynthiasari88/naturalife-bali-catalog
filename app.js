@@ -276,6 +276,8 @@ async function sendOrder(payload) {
   if (!response.ok || !result.ok) {
     const error = new Error(result.error || "Order submission failed");
     error.paymentReported = !!result.payment_reported;
+    error.reason = result.reason || ""; error.detail = result.detail || "";
+    if (result.reason === "stock") { try { await loadProducts(); } catch (e) { /* keep old list */ } } // show what is left
     throw error;
   }
   if (window.NLAddress) window.NLAddress.remember();

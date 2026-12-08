@@ -72,7 +72,8 @@
         "<small>" + e(P.t(L, "proofHint")) + "</small>" +
         '<button type="button" class="primary-button pay-confirm-btn"' + (sending ? " disabled" : "") + ">" + e(P.t(L, sending ? "recording" : "confirmPaid")) + "</button>" +
         '<small class="pay-confirm-note">' + e(P.t(L, "confirmNote")) + "</small>" +
-        (o.error ? '<div class="pay-note error" role="alert"><p>' + e(P.t(L, "orderFailed")) + "</p>" +
+        (o.error ? '<div class="pay-note error" role="alert"><p>' + e(P.t(L, o.error.reason === "stock" ? "orderFailedStock" : "orderFailed")) + "</p>" +
+          (o.error.detail && o.error.reason !== "stock" ? '<p class="pay-err-detail">' + e(P.t(L, "reason")) + ": " + e(o.error.detail) + "</p>" : "") +
           (o.error.paymentReported ? "<p>" + e(P.t(L, "orderFailedPaid")) + "</p>" : "") +
           '<a class="pay-wa" href="https://wa.me/' + P.ADMIN_WHATSAPP + '" target="_blank" rel="noopener">' + e(P.t(L, "whatsapp")) + "</a></div>" : "") +
         "</div>" +
@@ -103,7 +104,7 @@
     } catch (err) {
       console.error(err);
       o.stage = "pay";
-      o.error = { paymentReported: !!err.paymentReported };
+      o.error = { paymentReported: !!err.paymentReported, reason: err.reason || "", detail: err.detail || "" };
     }
     render();
     panel.scrollIntoView({ block: "start" });
