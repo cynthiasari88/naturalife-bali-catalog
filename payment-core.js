@@ -18,7 +18,7 @@
       method: "Payment method", qris: "QRIS", bank: "Bank transfer",
       qrisHelp: "Scan with GoPay, OVO, DANA, ShopeePay or any mobile banking app, then enter the amount:", saveQris: "Save QRIS image",
       bankName: "Bank", holder: "Account name", accountNo: "Account number", amount: "Amount", copy: "Copy", copied: "Copied",
-      paidButton: "I have paid", proofLabel: "Proof of payment (optional)", proofHint: "A screenshot of the transfer helps us confirm faster.",
+      paidButton: "I have paid", proofLabel: "Proof of payment (required)", proofHint: "Upload a screenshot or photo of your payment. Your order is sent only with it.", proofMissing: "Please upload your proof of payment first.",
       sendPaid: "Send payment confirmation", sending: "Sending…", paidThanks: "Thank you! We received your payment confirmation. Admin will verify it and message you on WhatsApp.",
       paidAlready: "Your payment confirmation was already received. Admin is verifying it.", paidDone: "This order is paid. Thank you!",
       paidFailed: "Could not send the confirmation. Please try again or message us on WhatsApp.", proofBad: "This image could not be read. Choose a JPG or PNG screenshot.",
@@ -32,7 +32,7 @@
       method: "Metode pembayaran", qris: "QRIS", bank: "Transfer bank",
       qrisHelp: "Scan dengan GoPay, OVO, DANA, ShopeePay, atau aplikasi m-banking apa pun, lalu masukkan nominal:", saveQris: "Simpan gambar QRIS",
       bankName: "Bank", holder: "Atas nama", accountNo: "Nomor rekening", amount: "Nominal", copy: "Salin", copied: "Tersalin",
-      paidButton: "Saya sudah bayar", proofLabel: "Bukti pembayaran (opsional)", proofHint: "Screenshot bukti transfer membantu kami mengonfirmasi lebih cepat.",
+      paidButton: "Saya sudah bayar", proofLabel: "Bukti pembayaran (wajib)", proofHint: "Unggah screenshot atau foto bukti pembayaran Anda. Pesanan hanya bisa dikirim dengan bukti ini.", proofMissing: "Mohon unggah bukti pembayaran terlebih dahulu.",
       sendPaid: "Kirim konfirmasi pembayaran", sending: "Mengirim…", paidThanks: "Terima kasih! Konfirmasi pembayaran sudah kami terima. Admin akan memverifikasi dan menghubungi Anda lewat WhatsApp.",
       paidAlready: "Konfirmasi pembayaran Anda sudah kami terima dan sedang diverifikasi admin.", paidDone: "Pesanan ini sudah lunas. Terima kasih!",
       paidFailed: "Konfirmasi gagal dikirim. Silakan coba lagi atau hubungi kami lewat WhatsApp.", proofBad: "Gambar tidak bisa dibaca. Pilih screenshot JPG atau PNG.",
@@ -46,7 +46,7 @@
       method: "Способ оплаты", qris: "QRIS", bank: "Банковский перевод",
       qrisHelp: "Отсканируйте в GoPay, OVO, DANA, ShopeePay или банковском приложении и введите сумму:", saveQris: "Сохранить QRIS",
       bankName: "Банк", holder: "Получатель", accountNo: "Номер счёта", amount: "Сумма", copy: "Копировать", copied: "Скопировано",
-      paidButton: "Я оплатил(а)", proofLabel: "Подтверждение оплаты (необязательно)", proofHint: "Скриншот перевода поможет подтвердить оплату быстрее.",
+      paidButton: "Я оплатил(а)", proofLabel: "Подтверждение оплаты (обязательно)", proofHint: "Загрузите скриншот или фото оплаты. Без него заказ не отправить.", proofMissing: "Сначала загрузите подтверждение оплаты.",
       sendPaid: "Отправить подтверждение", sending: "Отправка…", paidThanks: "Спасибо! Мы получили подтверждение оплаты. Администратор проверит его и напишет вам в WhatsApp.",
       paidAlready: "Подтверждение оплаты уже получено и проверяется.", paidDone: "Заказ оплачен. Спасибо!",
       paidFailed: "Не удалось отправить подтверждение. Попробуйте ещё раз или напишите нам в WhatsApp.", proofBad: "Не удалось прочитать изображение. Выберите скриншот JPG или PNG.",
@@ -151,7 +151,7 @@
     else box.innerHTML = '<button type="button" class="primary-button pay-paid-toggle">' + esc(t(lang, "paidButton")) + "</button>";
     box.insertAdjacentHTML("beforeend",
       '<div class="pay-proof"' + (status === "pending" ? "" : " hidden") + '><label class="pay-proof-label">' + esc(t(lang, "proofLabel")) +
-      '<input type="file" accept="image/*" class="pay-proof-input"></label><small>' + esc(t(lang, "proofHint")) + "</small>" +
+      '<input type="file" accept="image/*" class="pay-proof-input" required></label><small>' + esc(t(lang, "proofHint")) + "</small>" +
       '<button type="button" class="primary-button pay-send">' + esc(t(lang, "sendPaid")) + '</button><p class="pay-msg" role="status"></p></div>');
     const proofBox = box.querySelector(".pay-proof"), msg = box.querySelector(".pay-msg"), send = box.querySelector(".pay-send");
     const toggle = box.querySelector(".pay-paid-toggle");
@@ -160,13 +160,14 @@
       send.disabled = true; send.textContent = t(lang, "sending"); msg.textContent = ""; msg.className = "pay-msg";
       try {
         const file = box.querySelector(".pay-proof-input").files[0];
+        if (!file) throw new Error("missing");
         let proof;
-        if (file) { try { proof = await compressImage(file); } catch (e) { throw new Error("proof"); } }
+        try { proof = await compressImage(file); } catch (e) { throw new Error("proof"); }
         const r = await api({ action: "paid", order_number: String(orderNumber), token, method: getMethod(), proof });
         box.innerHTML = '<p class="pay-note ok">' + esc(t(lang, r.already && r.status === "paid" ? "paidDone" : r.already && !proof ? "paidAlready" : "paidThanks")) + "</p>";
         if (opts.onDone) opts.onDone(r);
       } catch (e) {
-        msg.textContent = t(lang, e.message === "proof" ? "proofBad" : "paidFailed"); msg.className = "pay-msg error";
+        msg.textContent = t(lang, e.message === "missing" ? "proofMissing" : e.message === "proof" ? "proofBad" : "paidFailed"); msg.className = "pay-msg error";
         send.disabled = false; send.textContent = t(lang, "sendPaid");
       }
     };

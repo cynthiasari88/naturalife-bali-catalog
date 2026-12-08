@@ -72,7 +72,8 @@
         "<small>" + e(P.t(L, "proofHint")) + "</small>" +
         '<button type="button" class="primary-button pay-confirm-btn"' + (sending ? " disabled" : "") + ">" + e(P.t(L, sending ? "recording" : "confirmPaid")) + "</button>" +
         '<small class="pay-confirm-note">' + e(P.t(L, "confirmNote")) + "</small>" +
-        (o.error ? '<div class="pay-note error" role="alert"><p>' + e(P.t(L, o.error.reason === "stock" ? "orderFailedStock" : "orderFailed")) + "</p>" +
+        (o.error && /^proof/.test(o.error.reason) ? '<div class="pay-note error" role="alert"><p>' + e(P.t(L, o.error.reason === "proof-bad" ? "proofBad" : "proofMissing")) + "</p></div>" :
+        o.error ? '<div class="pay-note error" role="alert"><p>' + e(P.t(L, o.error.reason === "stock" ? "orderFailedStock" : "orderFailed")) + "</p>" +
           (o.error.detail && o.error.reason !== "stock" ? '<p class="pay-err-detail">' + e(P.t(L, "reason")) + ": " + e(o.error.detail) + "</p>" : "") +
           (o.error.paymentReported ? "<p>" + e(P.t(L, "orderFailedPaid")) + "</p>" : "") +
           '<a class="pay-wa" href="https://wa.me/' + P.ADMIN_WHATSAPP + '" target="_blank" rel="noopener">' + e(P.t(L, "whatsapp")) + "</a></div>" : "") +
@@ -82,19 +83,28 @@
       panel.querySelector(".pay-confirm-btn").onclick = confirm;
       panel.querySelector(".pay-back").onclick = backToForm;
       if (o.proofFile) { /* keep the chosen file across re-renders */ const dt = new DataTransfer(); dt.items.add(o.proofFile); panel.querySelector(".pay-proof-input").files = dt.files; }
-      panel.querySelector(".pay-proof-input").onchange = ev => { current.proofFile = ev.target.files[0] || null; };
+      panel.querySelector(".pay-proof-input").onchange = ev => {
+        current.proofFile = ev.target.files[0] || null;
+        if (current.proofFile && current.error && /^proof/.test(current.error.reason)) { current.error = null; render(); }
+      };
     }
     const close = panel.querySelector(".pay-close"); if (close) close.onclick = () => dialog.close();
     const done = panel.querySelector(".pay-done"); if (done) done.onclick = () => dialog.close();
   }
 
+  function focusProof() {
+    const box = panel.querySelector(".pay-confirm");
+    if (box) { box.classList.add("pay-proof-needed"); box.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
   async function confirm() {
     const o = current;
     if (!o || o.stage !== "pay" || !window.NLCheckout) return;
+    // Proof of payment is required.
+    if (!o.proofFile) { o.error = { reason: "proof-missing" }; render(); focusProof(); return; }
+    let proof;
+    try { proof = await P.compressImage(o.proofFile); } catch (err) { o.error = { reason: "proof-bad" }; render(); focusProof(); return; }
     o.stage = "sending"; o.error = null; render();
     try {
-      let proof;
-      if (o.proofFile) { try { proof = await P.compressImage(o.proofFile); } catch (err) { proof = undefined; } }
       const result = await window.NLCheckout.send({ ...o.payload, payment_method: o.method, payment_confirmed: true, reported_amount: amountDue(o), proof });
       o.result = result;
       if (typeof result.delivery_fee === "number" && result.shipping_confirmed) { o.fee = result.delivery_fee; o.feeKnown = true; }
