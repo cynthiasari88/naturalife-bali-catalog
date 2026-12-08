@@ -38,6 +38,7 @@
       (d.discount ? '<div class="tk-row"><span>' + esc(tr(L, "member", { p: d.percent || "" })) + '</span><span class="n">−' + esc(rp(d.discount)) + "</span></div>" : "") +
       '<div class="tk-row"><span>' + esc(tr(L, "delivery")) + '</span><span class="n">Rp 0</span></div>' +
       '<div class="tk-row tk-total"><span>' + esc(tr(L, "total")) + '</span><span class="n">' + esc(rp(d.total)) + "</span></div></div>" +
+      (d.paid ? '<p class="tk-paid">PAID ✓</p>' : "") +
       '<p class="tk-pick"><b>⏰ ' + esc(tr(L, "pickup")) + ":</b> " + esc(when(d, L)) + "<br>📍 " + esc(tr(L, "where", { place: PLACE })) + "</p>" +
       '<p class="tk-no-label">' + esc(tr(L, "no")) + '</p><p class="tk-no">' + esc(d.order_number) + "</p>" +
       '<p class="tk-thanks">' + esc(tr(L, "thanks")) + "</p></div>";
@@ -72,6 +73,7 @@
     if (d.discount) row(tr(L, "member", { p: d.percent || "" }), "−" + rp(d.discount), 23);
     row(tr(L, "delivery"), "Rp 0", 23);
     row(tr(L, "total"), rp(d.total), 26, true);
+    if (d.paid) { y += 14; text("PAID", 34, { bold: true, align: "center", color: "#2f6a45" }); }
     y += 22; text(tr(L, "pickup") + ": " + when(d, L), 22, { bold: true });
     text(tr(L, "where", { place: PLACE }), 20, { color: "#555" }); text(ADDRESS, 20, { color: "#555" });
     y += 26; text(tr(L, "no"), 40, { bold: true, align: "center" });
