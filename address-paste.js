@@ -181,12 +181,49 @@
   }
   const DEBUG = /[?&#]debug=1/.test(location.href);
   let dbg = {};
-  async function reverse(coords) {
-    const r = await timed("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=id&lat=" + coords.lat + "&lon=" + coords.lng, {}, 6000);
-    if (!r.ok) throw new Error("reverse");
-    const j = await r.json(), a = j.address || {};
-    const street = [a.road, a.house_number].filter(Boolean).join(" ");
-    return { street, text: [street, a.hamlet, a.village || a.suburb || a.quarter || a.neighbourhood, a.city_district || a.municipality || a.district, a.county || a.city || a.town || a.regency, a.state, a.postcode].filter(Boolean).join(", ") };
+  /* Pin → address. Three free map services are asked at the same time; the first answer that names a
+     district wins (OpenStreetMap alone is sometimes very slow). Each has 4 seconds. */
+  const REVERSE = {
+    bdc: async co => {
+      const r = await timed("https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=id&latitude=" + co.lat + "&longitude=" + co.lng, {}, 4000);
+      if (!r.ok) throw new Error("bdc");
+      const j = await r.json(), adm = ((j.localityInfo && j.localityInfo.administrative) || []).filter(a => a.adminLevel >= 4).sort((a, b) => b.adminLevel - a.adminLevel).map(a => a.name);
+      return { street: "", text: [j.locality, ...adm, j.city, j.principalSubdivision, j.postcode].filter(Boolean).join(", ") };
+    },
+    photon: async co => {
+      const r = await timed("https://photon.komoot.io/reverse?lat=" + co.lat + "&lon=" + co.lng, {}, 4000);
+      if (!r.ok) throw new Error("photon");
+      const p = (((await r.json()).features || [])[0] || {}).properties || {};
+      const street = [p.street, p.housenumber].filter(Boolean).join(" ");
+      return { street, text: [street, p.locality, p.district, p.city, p.county, p.state, p.postcode].filter(Boolean).join(", ") };
+    },
+    osm: async co => {
+      const r = await timed("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=id&lat=" + co.lat + "&lon=" + co.lng, {}, 4000);
+      if (!r.ok) throw new Error("osm");
+      const a = (await r.json()).address || {};
+      const street = [a.road, a.house_number].filter(Boolean).join(" ");
+      return { street, text: [street, a.hamlet, a.village || a.suburb || a.quarter || a.neighbourhood, a.city_district || a.municipality || a.district, a.county || a.city || a.town || a.regency, a.state, a.postcode].filter(Boolean).join(", ") };
+    }
+  };
+  /** Resolves with { d, rv } from the first service whose answer gives a district, or the best partial one. */
+  function areaFromPin(addressText, coords) {
+    return new Promise(resolve => {
+      const names = Object.keys(REVERSE);
+      let left = names.length, partial = null, done = false;
+      const finish = v => { if (!done) { done = true; resolve(v); } };
+      names.forEach(name => {
+        const t = Date.now();
+        REVERSE[name](coords)
+          .then(async rv => {
+            dbg[name] = ((Date.now() - t) / 1000).toFixed(1) + "s";
+            const d = await detect([addressText, rv.text].filter(Boolean).join(", "), coords);
+            if (d && d.district) finish({ d, rv });
+            else if (d && d.province && !partial) partial = { d, rv };
+          })
+          .catch(() => { dbg[name] = "failed"; })
+          .finally(() => { if (--left === 0) finish(partial); });
+      });
+    });
   }
 
   /* ---------- UI ---------- */
@@ -261,8 +298,9 @@
           if (parsed.text && !/\d{5}|kec|kab|kota|regency|bali|jawa|java/i.test(addressText)) addressText = [addressText, parsed.text].filter(Boolean).join(", ");
           if (coords && !/(kec|kab|kota|regency|\b\d{5}\b)/i.test(addressText)) {
             show("reading", c("finding"));
-            const t1 = Date.now();
-            try { const rv = parsed.place || await reverse(coords); dbg.osm = ((Date.now() - t1) / 1000).toFixed(1) + "s"; if (id !== run) return; addressText = [addressText, rv.text].filter(Boolean).join(", "); if (!street && rv.street) street = rv.street; } catch (e) { /* no reverse lookup */ }
+            const hit = parsed.place ? { rv: parsed.place } : await areaFromPin(addressText, coords);
+            if (id !== run) return;
+            if (hit && hit.rv) { addressText = [addressText, hit.rv.text].filter(Boolean).join(", "); if (!street && hit.rv.street) street = hit.rv.street; }
           }
         }
       }
