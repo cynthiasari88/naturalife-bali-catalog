@@ -84,3 +84,22 @@
 .addr-spin{display:inline-block;width:12px;height:12px;margin-right:7px;vertical-align:-1px;border:2px solid #b9cbb9;border-top-color:#2f6a45;border-radius:50%;animation:addrspin .8s linear infinite}
 @keyframes addrspin{to{transform:rotate(360deg)}}
 .addr-debug{font-size:11px;color:#8a8f88;word-break:break-all}
+/* Delivery or Self pickup (fulfillment.js) */
+#checkout-form.is-pickup [data-delivery-only]{display:none!important}
+.fulfil-box{border:0;margin:0;padding:0;min-width:0}
+.fulfil-box legend{padding:0;margin-bottom:8px;font-size:13px;color:var(--muted,#78837b)}
+.fulfil-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fulfil-option{position:relative;display:flex!important;flex-direction:row!important;align-items:center;gap:12px;padding:14px 16px;border:1.5px solid var(--line,#e2ddd2);border-radius:14px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.fulfil-option input{position:absolute;opacity:0;pointer-events:none}
+.fulfil-option:has(input:checked){border-color:#2f6a45;background:#f1f7f2;box-shadow:0 0 0 3px rgba(47,106,69,.1)}
+.fulfil-option:has(input:focus-visible){outline:2px solid #2f6a45;outline-offset:2px}
+.fulfil-icon{font-size:24px;line-height:1}
+.fulfil-option strong{display:block;font-size:15px;color:var(--ink,#2b2420)}
+.fulfil-option small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:var(--muted,#78837b)}
+.pickup-card{display:grid;gap:4px;margin-top:12px;padding:14px 16px;border:1.5px dashed #b9cbb9;border-radius:14px;background:#f5f9f3}
+.pickup-card[hidden]{display:none}
+.pickup-card strong{color:#2f6a45}
+.pickup-card p{margin:0;font-size:14px}
+.pickup-card a{font-size:13px;font-weight:700;color:var(--green,#244b3c)}
+.pickup-card small{font-size:12px;color:var(--muted,#78837b)}
+@media(max-width:480px){.fulfil-options{grid-template-columns:1fr}}

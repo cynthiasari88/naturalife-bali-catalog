@@ -20,6 +20,7 @@
   const c = (k, v = {}) => String((COPY[lang()] || COPY.en)[k] ?? COPY.en[k]).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
   const rp = n => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
   const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const pickup = () => !!(window.NLFulfillment && window.NLFulfillment.isPickup()); // self pickup: no shipping discount
   const isMember = () => !!(window.NLMember && window.NLMember.get());
 
   const tierFor = subtotal => (isMember() ? (TIERS.find(([min]) => subtotal >= min) || [0, 0])[1] : 0);
@@ -51,7 +52,7 @@
       box.innerHTML = '<div class="deal-head"><strong>' + esc(c("title")) + "</strong></div>" +
         '<ul class="deal-tiers">' + TIERS.slice().reverse().map(([min, pct]) =>
           '<li class="' + (pct === p ? "on" : sub >= min ? "passed" : "") + '"><b>' + pct + "%</b><span>" + esc(c("min")) + " " + rp(min) + "</span></li>").join("") +
-        '<li class="on"><b>−' + rp(SHIP_DISCOUNT).replace("Rp ", "") + "</b><span>" + esc(c("shipApplied")) + "</span></li></ul>" +
+        (pickup() ? "" : '<li class="on"><b>−' + rp(SHIP_DISCOUNT).replace("Rp ", "") + "</b><span>" + esc(c("shipApplied")) + "</span></li>") + "</ul>" +
         '<small class="voucher-msg" aria-live="polite">' + esc(tips) + (tips && nudge ? " · " : "") + (nudge ? '<span class="deal-nudge">' + esc(nudge) + "</span>" : "") + "</small>";
     }
     form.dispatchEvent(new CustomEvent("nl-voucher-change"));
@@ -60,6 +61,7 @@
   if (box) {
     box.addEventListener("click", e => { const b = e.target.closest("[data-member-open]"); if (b && window.NLMember) window.NLMember.open(b.dataset.memberOpen); });
     document.addEventListener("nl-member", render);
+    form.addEventListener("nl-fulfillment", render);
     const checkoutBtn = document.getElementById("checkout-button");
     if (checkoutBtn) checkoutBtn.addEventListener("click", () => setTimeout(render, 80));
     document.addEventListener("click", e => { if (e.target.closest("[data-qty],[data-add],[data-remove],.qty-button,.add-button")) setTimeout(render, 50); });

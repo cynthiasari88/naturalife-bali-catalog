@@ -90,7 +90,10 @@
 
   function selectedOption() { return options().find(o => o.value === state.selected) || null; }
 
+  const isPickup = () => !!(window.NLFulfillment && window.NLFulfillment.isPickup());
+  const PICKUP_COPY = { en: ["Self pickup", "Free"], id: ["Ambil sendiri", "Gratis"], ru: ["Самовывоз", "Бесплатно"] };
   function totals() {
+    if (isPickup()) return pickupTotals();
     const o = selectedOption();
     const feeRow = form.querySelector("[data-ship-fee-row]"), totalRow = form.querySelector("[data-ship-total-row]");
     const manualNote = form.querySelector(".shipping-disclaimer:not([data-ship-live-note])"), liveNote = form.querySelector("[data-ship-live-note]");
@@ -121,7 +124,21 @@
     if (manualNote) manualNote.hidden = !!(o && o.live);
   }
 
+  /** Self pickup: no shipping fee, Total = products − member discount. */
+  function pickupTotals() {
+    const lng = document.getElementById("language"), w = PICKUP_COPY[lng && lng.value] || PICKUP_COPY.en;
+    const V = window.NLVoucher, sub = subtotal(), disc = V ? V.discount(sub) : 0;
+    const feeRow = form.querySelector("[data-ship-fee-row]"), totalRow = form.querySelector("[data-ship-total-row]");
+    if (feeRow) { feeRow.hidden = false; feeRow.querySelector("[data-ship-fee-label]").textContent = w[0]; feeRow.querySelector("[data-ship-fee]").textContent = w[1]; }
+    const discRow = form.querySelector("[data-discount-row]");
+    if (discRow) { discRow.hidden = !disc; if (disc) { discRow.querySelector("[data-discount-label]").textContent = V.label(sub); discRow.querySelector("[data-discount]").textContent = "−" + fmt(disc); } }
+    const shipDiscRow = form.querySelector("[data-ship-disc-row]");
+    if (shipDiscRow) shipDiscRow.hidden = true;
+    if (totalRow) { totalRow.hidden = false; totalRow.querySelector("[data-ship-total]").textContent = fmt(sub - disc); totalRow.querySelector("[data-ship-total-label]").textContent = c("total"); }
+  }
+
   async function fetchRates(force) {
+    if (isPickup()) { totals(); return; }
     const postal = window.NLAddress && window.NLAddress.ratePostal ? window.NLAddress.ratePostal() : "";
     const items = cartItems();
     if (!items.length) { state = { ...state, key: "", postal, status: "empty", services: [] }; render(); return; }
@@ -211,9 +228,12 @@
   }
   pinBox.querySelector("[data-pin-open]").onclick = openMap;
 
+  form.addEventListener("nl-fulfillment", () => { if (isPickup()) totals(); else { totals(); fetchRates(true); } });
+
   window.NLShipping = {
     /** Fields to merge into the order payload. */
     payload() {
+      if (isPickup()) return { fulfillment: "pickup" };
       const o = selectedOption();
       if (!o) return {};
       const pin = state.coords && isBali() ? { latitude: state.coords.lat, longitude: state.coords.lng } : {};

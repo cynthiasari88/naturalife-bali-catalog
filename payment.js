@@ -40,7 +40,8 @@
       '<ul class="pay-items">' + o.items.map(i => "<li><span>" + e(i.name) + " × " + i.qty + "</span><span>" + e(P.money(i.line_total)) + "</span></li>").join("") + "</ul>" +
       '<div class="pay-line"><span>' + e(P.t(L, "subtotal")) + "</span><span>" + e(P.money(o.subtotal)) + "</span></div>" +
       (o.discount ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "voucherDiscount")) + (o.percent ? " (" + o.percent + "%)" : "") + "</span><span>−" + e(P.money(o.discount)) + "</span></div>" : "") +
-      '<div class="pay-line"><span>' + e(P.t(L, "shipping")) + (o.courier ? " · " + e(o.courier) : "") + "</span><span>" + (o.feeKnown ? e(P.money(o.fee)) : e(P.t(L, "shippingPending"))) + "</span></div>" +
+      '<div class="pay-line"><span>' + e(P.t(L, "shipping")) + (o.courier ? " · " + e(o.courier) : "") + "</span><span>" + (o.pickup ? e(P.t(L, "free")) : o.feeKnown ? e(P.money(o.fee)) : e(P.t(L, "shippingPending"))) + "</span></div>" +
+      (o.pickup ? '<p class="pay-note">🏬 ' + e(P.t(L, "pickupAt")) + "</p>" : "") +
       (o.feeKnown && o.shipDisc ? '<div class="pay-line pay-discount"><span>' + e(P.t(L, "memberShip")) + "</span><span>−" + e(P.money(Math.min(o.shipDisc, o.fee))) + "</span></div>" : "") +
       '<div class="pay-line pay-total"><span>' + e(P.t(L, "total")) + "</span><strong>" + e(P.money(amountDue(o))) + "</strong></div>" +
       (o.feeKnown ? "" : '<p class="pay-note warn">' + e(P.t(L, "feeLaterNote", { courier: o.courier || "" })) + (o.shipDisc ? " " + e(P.t(L, "memberShipLater")) : "") + "</p>") + "</div>";
@@ -110,17 +111,19 @@
     /** Called by app.js when the checkout form is valid. Nothing is sent to the server here. */
     start(payload) {
       const ship = payload.shipping || null;
+      const pickup = payload.fulfillment === "pickup";
       const chosen = form.querySelector('input[name="ship_option"]:checked');
-      const courier = chosen ? ((chosen.closest("label").querySelector("strong") || {}).textContent || "") : "";
+      const courier = pickup ? P.t(lang(), "pickup") : chosen ? ((chosen.closest("label").querySelector("strong") || {}).textContent || "") : "";
       const items = snapshotItems();
       const sub = items.reduce((sum, i) => sum + i.line_total, 0);
       const V = window.NLVoucher, member = !!(V && V.isMember && V.isMember());
       current = {
         discount: V ? V.discount(sub) : 0, percent: V && V.percent ? V.percent(sub) : 0,
-        shipDisc: member ? 2000 : 0, // taken off the shipping fee (never more than the fee)
+        shipDisc: member && !pickup ? 2000 : 0, // taken off the shipping fee (never more than the fee)
+        pickup,
         payload, items, courier,
         subtotal: items.reduce((sum, i) => sum + i.line_total, 0),
-        fee: ship ? Number(ship.price) || 0 : 0, feeKnown: !!ship,
+        fee: ship && !pickup ? Number(ship.price) || 0 : 0, feeKnown: !!ship || pickup,
         method: payload.payment_method === "bank_transfer" ? "bank_transfer" : "qris",
         stage: "pay", result: null, error: null, proofFile: null
       };
