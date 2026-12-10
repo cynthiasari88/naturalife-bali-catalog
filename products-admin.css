@@ -163,3 +163,19 @@
 .diet-hint{margin:8px 0 0;font-size:12px;color:#7b857e}
 .diet-reset{border:0;background:none;padding:0;color:#244b3c;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .ship-weight-hint{font-weight:400;color:#7b857e;font-size:11.5px;line-height:1.45}
+/* Promo (admin-labels.js / products-admin.js) */
+.form-grid .promo-picker{grid-column:1/-1}
+.promo-picker{border:1px solid #ecd2c9;border-radius:12px;padding:12px 14px 10px;margin:0;min-width:0;background:#fff8f5}
+.promo-picker legend{padding:0 6px;font-weight:700;font-size:13px;color:#a3341f}
+.promo-picker legend small{font-weight:400;color:#7b857e;margin-left:4px}
+.promo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 12px;align-items:end}
+.form-grid .promo-badge-opt{display:flex!important;flex-direction:row!important;align-items:center;gap:7px;font-size:12.5px;padding-bottom:10px}
+.promo-badge-opt input{width:auto!important;margin:0}
+.promo-chip{display:inline-block;padding:2px 7px;border-radius:999px;background:#c2412d;color:#fff;font-size:10px;font-weight:800;letter-spacing:.1em}
+.promo-preview{margin:8px 0 0;font-size:12.5px;color:#2f6a45}
+.promo-preview.warn{color:#a3341f}
+.promo-preview s{color:#8a8f88}
+.pc-promo-tag{display:inline-block;margin-bottom:3px;padding:2px 8px;border-radius:999px;background:#c2412d;color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em}
+.pc-old{display:block;font-size:12px;font-weight:500;color:#8a8f88}
+.pc-new{display:block;color:#b23a26}
+.promo-grid label small{display:inline;margin-left:4px;font-weight:400;color:#7b857e}

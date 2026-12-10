@@ -72,6 +72,25 @@
   /* ---------- saved choices (admin) ---------- */
   let saved = {}; // { productId: ["VGN","GF"] }
   let shipGrams = {}; // { productId: 900 } — shipping weight per item, set in the admin
+  let promos = {}; // { productId: { type: "percent"|"amount", value: 20, until: "2026-12-31", badge: true } }
+
+  /* ---------- promo price (same formula as the server, index.ts promoPrice) ---------- */
+  /** Active promo of a product (uses the ORIGINAL price) or null. */
+  function promoOf(p, originalPrice) {
+    const pr = p && promos[String(p.id)];
+    const base = Number(originalPrice ?? (p && (p.original_price ?? p.price))) || 0;
+    if (!pr || !base || !(Number(pr.value) > 0)) return null;
+    if (pr.until && new Date(pr.until + "T23:59:59+08:00").getTime() < Date.now()) return null; // ended (Bali time)
+    const price = pr.type === "amount" ? Math.max(0, Math.round(base - Number(pr.value))) : Math.round(base * (100 - Math.min(100, Number(pr.value))) / 100);
+    if (price >= base) return null;
+    const label = pr.type === "amount" ? "−Rp " + Math.round(Number(pr.value)).toLocaleString("id-ID") : "−" + Math.round(Number(pr.value)) + "%";
+    return { price, original: base, label, badge: pr.badge !== false, until: pr.until || "" };
+  }
+  /** Shop: the selling price becomes the promo price (original kept in original_price). */
+  function applyPromo(p) {
+    const pr = promoOf(p, p.price);
+    return pr ? { ...p, original_price: pr.original, price: pr.price, promo: pr } : p;
+  }
   let ready = null;
   function load(force) {
     if (ready && !force) return ready;
@@ -81,6 +100,7 @@
         const ps = (rows && rows[0] && rows[0].page_schema) || {};
         saved = ps.labels && typeof ps.labels === "object" ? ps.labels : {};
         shipGrams = ps.ship_grams && typeof ps.ship_grams === "object" ? ps.ship_grams : {};
+        promos = ps.promos && typeof ps.promos === "object" ? ps.promos : {};
         return saved;
       })
       .catch(() => saved);
@@ -116,5 +136,6 @@
   }
 
   window.NLLabels = { DEFS, ORDER, SLUG, suggest, load, labelsFor, isSaved, saved: () => saved, setSaved: s => { saved = s || {}; },
-    shipGrams: () => shipGrams, setShipGrams: m => { shipGrams = m || {}; }, packSize, badges, name };
+    shipGrams: () => shipGrams, setShipGrams: m => { shipGrams = m || {}; },
+    promos: () => promos, setPromos: m => { promos = m || {}; }, promoOf, applyPromo, packSize, badges, name };
 })();

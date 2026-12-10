@@ -24,7 +24,7 @@ async function loadProducts() {
     const response = await fetch(SUPABASE_URL + "/rest/v1/store_catalog?select=id,name,category,weight,price,short_description,image_url,featured,stock_quantity,stock_status&active=eq.true&order=featured.desc,name.asc", { headers: AUTH });
     if (!response.ok) throw new Error("Catalog request failed: " + response.status);
     products = (await response.json()).filter(p => p && p.id && p.name);
-    if (window.NLLabels) await window.NLLabels.load();
+    if (window.NLLabels) { await window.NLLabels.load(); products = products.map(p => window.NLLabels.applyPromo(p)); } // promo price = selling price
     renderFilters(); renderProducts(); renderCart();
   } catch (error) {
     console.error(error);
@@ -52,10 +52,14 @@ function renderProducts() {
   grid.innerHTML = list.map(p => {
     const out = Number(p.stock_quantity) <= 0;
     const visual = p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy">' : esc(p.name.slice(0, 2).toUpperCase());
-    return '<article class="product-card"><div class="product-visual">' + visual + '</div><div class="product-info">' +
+    const promo = p.promo && p.original_price > p.price ? p.promo : null;
+    return '<article class="product-card' + (promo ? " has-promo" : "") + '" data-product="' + esc(p.id) + '" tabindex="0" aria-label="' + esc(p.name) + '"><div class="product-visual">' + visual +
+      (promo && promo.badge ? '<span class="promo-badge">PROMO <b>' + esc(promo.label) + "</b></span>" : "") +
+      '<span class="detail-hint" aria-hidden="true">' + esc(window.NLDetail ? NLDetail.text("view") : "View details") + "</span>" +
+      '</div><div class="product-info">' +
       '<span class="product-category">' + esc(p.category || "Other") + "</span><h3>" + esc(p.name) + "</h3>" +
       (L.packSize(p) ? '<p class="product-pack">' + esc(L.packSize(p)) + "</p>" : "") + L.badges(p, lang) +
-      '<div class="product-bottom"><span class="price">' + money(p.price) + "</span>" +
+      '<div class="product-bottom"><span class="price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + money(p.original_price) + "</s>" : "") + money(p.price) + "</span>" +
       '<button class="add-button" data-add="' + esc(p.id) + '" ' + (out ? "disabled" : "") + ">" +
       (out ? esc(t("unavailable")) : esc(t("add")) + " +") + "</button></div></div></article>";
   }).join("");

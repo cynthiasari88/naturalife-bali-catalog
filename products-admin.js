@@ -10,6 +10,11 @@
   const el = id => document.getElementById(id);
   const esc = typeof safe === "function" ? safe : s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmt = typeof money === "function" ? money : n => "Rp " + Number(n || 0).toLocaleString("id-ID");
+  /** Price cell: promo price + crossed-out normal price + PROMO tag when a promo is active. */
+  const priceHtml = p => {
+    const pr = window.NLLabels && NLLabels.promoOf(p, p.price);
+    return pr ? '<span class="pc-promo-tag">PROMO ' + esc(pr.label) + '</span><s class="pc-old">' + fmt(p.price) + "</s><b class=\"pc-new\">" + fmt(pr.price) + "</b>" : fmt(p.price);
+  };
   const rows = () => (typeof productRows !== "undefined" && Array.isArray(productRows) ? productRows : []);
   const stock = p => Math.max(0, Math.floor(Number(p.stock_quantity) || 0));
   const level = p => (stock(p) === 0 ? "out" : stock(p) <= LOW ? "low" : "ok");
@@ -54,7 +59,7 @@
       '<div class="pc-prod">' + thumb(p, "pc-thumb") + '<div class="pc-name"><strong>' + esc(p.name) + "</strong>" + featured(p) +
       "<small>" + esc((window.NLLabels ? NLLabels.packSize(p) : p.weight) || "") + (p.category ? '<span class="pc-sub-cat">' + (p.weight ? " · " : "") + esc(p.category) + "</span>" : "") + "</small>" + (window.NLLabels ? NLLabels.badges(p, "en", 8) : "") + "</div></div>" +
       '<div class="pc-cat"><span class="pc-pill">' + esc(p.category || "—") + "</span></div>" +
-      '<div class="pc-price">' + fmt(p.price) + "</div>" +
+      '<div class="pc-price">' + priceHtml(p) + "</div>" +
       "<div>" + stepper(p) + "</div>" +
       "<div>" + visSwitch(p) + "</div>" +
       '<div class="pc-actions">' + editBtn(p) + "</div></div>";
@@ -63,7 +68,7 @@
     return '<article class="pc-card' + (p.active ? "" : " is-hidden") + '" data-row="' + esc(p.id) + '">' +
       '<div class="pc-card-media">' + thumb(p, "pc-card-img") + featured(p) + (p.active ? "" : '<span class="pc-badge hid">Hidden</span>') + "</div>" +
       '<div class="pc-card-body"><small class="pc-card-cat">' + esc(p.category || "") + "</small><h3>" + esc(p.name) + "</h3>" +
-      '<div class="pc-card-meta"><span class="pc-price">' + fmt(p.price) + "</span><span>" + esc((window.NLLabels ? NLLabels.packSize(p) : p.weight) || "") + "</span></div>" + (window.NLLabels ? NLLabels.badges(p, "en", 8) : "") +
+      '<div class="pc-card-meta"><span class="pc-price">' + priceHtml(p) + "</span><span>" + esc((window.NLLabels ? NLLabels.packSize(p) : p.weight) || "") + "</span></div>" + (window.NLLabels ? NLLabels.badges(p, "en", 8) : "") +
       stepper(p) + '<div class="pc-card-foot">' + visSwitch(p) + editBtn(p) + "</div></div></article>";
   }
 

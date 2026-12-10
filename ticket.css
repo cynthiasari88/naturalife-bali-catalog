@@ -20,3 +20,4 @@
 @media print{.tk-invoice{display:none}}
 .tk-paid{margin:10px auto 0!important;width:max-content;padding:4px 16px;border:2.5px solid #2f6a45;border-radius:8px;color:#2f6a45;font-weight:800;font-size:20px;letter-spacing:.08em;transform:rotate(-3deg)}
 .badge.paid{background:#2f6a45!important;color:#fff!important;font-weight:800;letter-spacing:.05em}
+.totals .promo-saved{display:block!important;padding:6px 10px;margin-bottom:6px;border-radius:8px;background:#fbeee9;color:#b23a26;font-size:13px;font-weight:600}

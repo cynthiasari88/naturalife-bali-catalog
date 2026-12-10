@@ -217,3 +217,46 @@ html body .site-header .brand-fixed-logo{display:block;object-fit:contain}
 .diet-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 16px;font-size:11.5px;color:var(--muted)}
 .diet-legend span{display:inline-flex;align-items:center;gap:5px}
 .diet-legend[hidden]{display:none}
+/* Promo price + PROMO badge (product-labels.js applyPromo) */
+.product-visual{position:relative}
+.promo-badge{position:absolute;top:12px;left:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:#c2412d;color:#fff;font:800 11px/1 var(--sans,"DM Sans",Arial,sans-serif);letter-spacing:.12em;box-shadow:0 6px 16px rgba(150,40,20,.28)}
+.promo-badge b{font-weight:700;letter-spacing:.02em;font-size:11.5px}
+.price.promo{display:flex;flex-direction:column;line-height:1.15;color:#b23a26}
+.price.promo s{font-size:12.5px;font-weight:500;color:var(--muted,#8a8f88);text-decoration-thickness:1.5px}
+/* Hover → "View details"; click opens product-detail.js */
+.product-card[data-product]{cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.product-card[data-product]:hover,.product-card[data-product]:focus-visible{transform:translateY(-4px);box-shadow:0 18px 40px rgba(60,40,20,.14)}
+.product-card[data-product]:focus-visible{outline:2px solid var(--green,#244b3c);outline-offset:3px}
+.detail-hint{position:absolute;left:50%;bottom:14px;transform:translate(-50%,8px);opacity:0;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.94);color:var(--ink,#2b2420);font-size:12.5px;font-weight:700;letter-spacing:.02em;box-shadow:0 6px 18px rgba(0,0,0,.15);transition:opacity .2s ease,transform .2s ease;pointer-events:none;white-space:nowrap}
+.product-card[data-product]:hover .detail-hint,.product-card[data-product]:focus-visible .detail-hint{opacity:1;transform:translate(-50%,0)}
+@media(hover:none){.detail-hint{display:none}}
+.pd-dialog{width:min(920px,94vw);max-height:92vh;padding:0;border:0;border-radius:22px;background:var(--paper,#fffaf4);color:var(--ink,#2b2420);box-shadow:0 30px 80px rgba(0,0,0,.3);overflow:auto}
+.pd-dialog::backdrop{background:rgba(30,24,18,.55);backdrop-filter:blur(3px)}
+.pd-close{position:sticky;top:12px;float:right;margin:12px 12px -52px 0;z-index:3;width:40px;height:40px;border-radius:50%;border:1px solid rgba(0,0,0,.08);background:#fff;font-size:24px;line-height:1;cursor:pointer;color:var(--ink,#2b2420)}
+.pd-body{display:grid;grid-template-columns:1fr 1fr}
+.pd-photo{position:relative;min-height:100%;background:#f1ebe2}
+.pd-photo img{display:block;width:100%;height:100%;max-height:92vh;object-fit:cover}
+.pd-initials{display:grid;place-items:center;height:100%;min-height:300px;font-size:48px;font-weight:700;color:var(--muted,#8a8f88)}
+.pd-info{display:flex;flex-direction:column;gap:6px;padding:34px 32px 28px}
+.pd-info h2{margin:4px 0 2px;font-size:28px;line-height:1.15}
+.pd-info .diet-badges{margin-top:6px}
+.pd-price{margin:14px 0 0;display:flex;align-items:baseline;gap:10px;font-size:26px}
+.pd-price.promo strong{color:#b23a26}
+.pd-price s{font-size:16px;color:var(--muted,#8a8f88)}
+.pd-until{margin:0;font-size:12.5px;color:#b23a26;font-weight:600}
+.pd-desc{margin-top:14px;padding-top:14px;border-top:1px solid rgba(0,0,0,.08);font-size:14px;line-height:1.6;color:#4a4540}
+.pd-desc h3{margin:0 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted,#8a8f88)}
+.pd-desc p{margin:0 0 8px}
+.pd-desc ul{margin:0 0 10px;padding-left:18px}
+.pd-desc li{margin:2px 0}
+.pd-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:auto;padding-top:18px}
+.pd-actions .pd-add{flex:1 1 100%}
+.pd-left{font-size:12.5px;font-weight:700;color:#b26b12}
+.pd-incart{font-size:12.5px;font-weight:700;color:#2f6a45}
+@media(max-width:720px){
+  .pd-dialog{width:100vw;max-width:100vw;max-height:94vh;margin:auto 0 0;border-radius:22px 22px 0 0}
+  .pd-body{grid-template-columns:1fr}
+  .pd-photo img{max-height:46vh}
+  .pd-info{padding:22px 20px 24px}
+  .pd-info h2{font-size:23px}
+}

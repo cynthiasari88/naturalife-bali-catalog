@@ -22,6 +22,43 @@
   const weightField = form.elements.weight && form.elements.weight.closest("label");
   if (weightField) weightField.insertAdjacentElement("afterend", ship); else box.insertAdjacentElement("beforebegin", ship);
   const shipInput = ship.querySelector("input");
+
+  /* ---------- Promo price ---------- */
+  const promo = document.createElement("fieldset");
+  promo.className = "full promo-picker";
+  promo.innerHTML = '<legend>Promo price <small>optional — the promo price becomes the selling price; member discounts come on top</small></legend>' +
+    '<div class="promo-grid">' +
+    '<label>Type<select name="promo_type"><option value="">No promo</option><option value="percent">Percent off (%)</option><option value="amount">Amount off (Rp)</option></select></label>' +
+    '<label>Value<input name="promo_value" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 20"></label>' +
+    '<label>Ends on <small>(optional)</small><input name="promo_until" type="date"></label>' +
+    '<label class="promo-badge-opt"><input type="checkbox" name="promo_badge" checked> Show <span class="promo-chip">PROMO</span> badge</label></div>' +
+    '<p class="promo-preview" data-promo-preview></p>';
+  const priceField = form.elements.price && form.elements.price.closest("label");
+  (priceField || box).insertAdjacentElement(priceField ? "afterend" : "beforebegin", promo);
+  const pf = n => promo.querySelector("[name=" + n + "]");
+  const rp = n => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
+  function promoValue() {
+    const type = pf("promo_type").value, value = Number(pf("promo_value").value) || 0;
+    return type && value > 0 ? { type, value, until: pf("promo_until").value || "", badge: pf("promo_badge").checked } : null;
+  }
+  function paintPromo() {
+    const pv = promoValue(), on = !!pf("promo_type").value;
+    pf("promo_value").disabled = pf("promo_until").disabled = pf("promo_badge").disabled = !on;
+    pf("promo_value").placeholder = pf("promo_type").value === "amount" ? "e.g. 10000" : "e.g. 20";
+    const out = promo.querySelector("[data-promo-preview]"), price = Number(form.elements.price && form.elements.price.value) || 0;
+    if (!pv) { out.textContent = on ? "Enter how much off." : ""; out.className = "promo-preview"; return; }
+    if (pv.type === "percent" && pv.value >= 100) { out.textContent = "Percent must be below 100."; out.className = "promo-preview warn"; return; }
+    const saved = { ...L.promos() }; const tmp = "__preview";
+    L.setPromos({ ...saved, [tmp]: pv });
+    const r = L.promoOf({ id: tmp, price }, price);
+    L.setPromos(saved);
+    out.className = "promo-preview" + (r ? "" : " warn");
+    out.innerHTML = r ? "Selling price: <s>" + rp(price) + "</s> <b>" + rp(r.price) + "</b> (" + r.label + ")" + (pv.until ? " · until " + pv.until : "")
+      : (pv.until && new Date(pv.until + "T23:59:59+08:00") < new Date() ? "This end date has passed — the promo is not active." : "Promo would not lower the price.");
+  }
+  promo.addEventListener("input", paintPromo);
+  promo.addEventListener("change", paintPromo);
+  if (form.elements.price) form.elements.price.addEventListener("input", paintPromo);
   function estimate() {
     const w = String((form.elements.weight && form.elements.weight.value) || form.elements.name.value || "").replace(",", ".");
     const m = /(\d+(?:\.\d+)?)\s*(kg|g|gr|gram|ml|l|lt|ltr|liter|litre)\b/i.exec(w);
@@ -47,6 +84,10 @@
     set(p.id && L.isSaved(p) ? L.labelsFor(p) : L.suggest(p));
     const g = p.id ? Number(L.shipGrams()[String(p.id)]) : 0;
     shipInput.value = g > 0 ? g : "";
+    const pr = p.id ? L.promos()[String(p.id)] : null;
+    pf("promo_type").value = pr ? pr.type : ""; pf("promo_value").value = pr ? pr.value : ""; pf("promo_until").value = pr && pr.until ? pr.until : "";
+    pf("promo_badge").checked = pr ? pr.badge !== false : true;
+    paintPromo();
     paintEstimate();
     paint();
   }
@@ -65,19 +106,22 @@
   /** Called by admin.js after the product row is saved. Saves only when it differs from the suggestion or was saved before. */
   async function save(id, p) {
     if (!id || typeof db === "undefined") return;
-    const choice = ticked(), map = { ...(await L.load(true)) }, grams = { ...L.shipGrams() }, key = String(id);
+    const choice = ticked(), map = { ...(await L.load(true)) }, grams = { ...L.shipGrams() }, promos = { ...L.promos() }, key = String(id);
+    const pv = promoValue(), promoChanged = JSON.stringify(promos[key] || null) !== JSON.stringify(pv);
+    if (pv && pv.type === "percent" && pv.value >= 100) throw new Error("Promo percent must be below 100.");
     const was = Object.prototype.hasOwnProperty.call(map, key);
     const labelsChanged = was || choice.join() !== L.suggest(p).join();
     const g = Math.round(Number(shipInput.value) || 0), gramsChanged = (Number(grams[key]) || 0) !== g;
-    if (!labelsChanged && !gramsChanged) return;
+    if (!labelsChanged && !gramsChanged && !promoChanged) return;
+    if (pv) promos[key] = pv; else delete promos[key];
     if (labelsChanged) map[key] = choice;
     if (g > 0) grams[key] = g; else delete grams[key];
     const now = new Date().toISOString();
     const { error } = await db.from("store_homepage_pages").upsert(
-      { slug: L.SLUG, title: "Product diet labels & shipping weights", status: "published", page_schema: { version: 1, labels: map, ship_grams: grams }, updated_at: now, published_at: now },
+      { slug: L.SLUG, title: "Product diet labels, shipping weights & promos", status: "published", page_schema: { version: 1, labels: map, ship_grams: grams, promos }, updated_at: now, published_at: now },
       { onConflict: "slug" });
-    if (error) throw new Error("Product saved, but the diet labels / shipping weight were not: " + error.message);
-    L.setSaved(map); L.setShipGrams(grams);
+    if (error) throw new Error("Product saved, but the diet labels / shipping weight / promo were not: " + error.message);
+    L.setSaved(map); L.setShipGrams(grams); L.setPromos(promos);
   }
   window.NLAdminLabels = { save };
   L.load().then(() => { if (typeof window.renderProducts === "function" && typeof productRows !== "undefined" && productRows.length) window.renderProducts(); });
