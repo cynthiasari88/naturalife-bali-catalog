@@ -48,7 +48,7 @@
     dlg.innerHTML =
       '<button type="button" class="pd-close" data-pd-close aria-label="' + esc(tx("close")) + '">×</button>' +
       '<div class="pd-body"><div class="pd-photo">' + (p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '">' : '<span class="pd-initials">' + esc(p.name.slice(0, 2).toUpperCase()) + "</span>") +
-      (promo && promo.badge ? '<span class="promo-badge">PROMO <b>' + esc(promo.label) + "</b></span>" : "") + "</div>" +
+      (promo && promo.badge ? '<span class="promo-badge">PROMO</span>' : "") + "</div>" +
       '<div class="pd-info"><span class="product-category">' + esc(p.category || "Other") + '</span><h2 id="pd-title">' + esc(p.name) + "</h2>" +
       (pack ? '<p class="product-pack">' + esc(pack) + "</p>" : "") + (N ? N.badges(p, L(), 11) : "") +
       '<p class="pd-price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + rp(p.original_price) + "</s> " : "") + "<strong>" + rp(p.price) + "</strong></p>" +

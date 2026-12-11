@@ -81,9 +81,10 @@
     const base = Number(originalPrice ?? (p && (p.original_price ?? p.price))) || 0;
     if (!pr || !base || !(Number(pr.value) > 0)) return null;
     if (pr.until && new Date(pr.until + "T23:59:59+08:00").getTime() < Date.now()) return null; // ended (Bali time)
-    const price = pr.type === "amount" ? Math.max(0, Math.round(base - Number(pr.value))) : Math.round(base * (100 - Math.min(100, Number(pr.value))) / 100);
+    // "amount" = the promo selling price itself (Rp), "percent" = % off the normal price
+    const price = pr.type === "amount" ? Math.round(Number(pr.value)) : Math.round(base * (100 - Math.min(100, Number(pr.value))) / 100);
     if (price >= base) return null;
-    const label = pr.type === "amount" ? "−Rp " + Math.round(Number(pr.value)).toLocaleString("id-ID") : "−" + Math.round(Number(pr.value)) + "%";
+    const label = pr.type === "amount" ? "−" + Math.round((1 - price / base) * 100) + "%" : "−" + Math.round(Number(pr.value)) + "%";
     return { price, original: base, label, badge: pr.badge !== false, until: pr.until || "" };
   }
   /** Shop: the selling price becomes the promo price (original kept in original_price). */

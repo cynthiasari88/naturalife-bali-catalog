@@ -54,7 +54,7 @@ function renderProducts() {
     const visual = p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy">' : esc(p.name.slice(0, 2).toUpperCase());
     const promo = p.promo && p.original_price > p.price ? p.promo : null;
     return '<article class="product-card' + (promo ? " has-promo" : "") + '" data-product="' + esc(p.id) + '" tabindex="0" aria-label="' + esc(p.name) + '"><div class="product-visual">' + visual +
-      (promo && promo.badge ? '<span class="promo-badge">PROMO <b>' + esc(promo.label) + "</b></span>" : "") +
+      (promo && promo.badge ? '<span class="promo-badge">PROMO</span>' : "") +
       '<span class="detail-hint" aria-hidden="true">' + esc(window.NLDetail ? NLDetail.text("view") : "View details") + "</span>" +
       '</div><div class="product-info">' +
       '<span class="product-category">' + esc(p.category || "Other") + "</span><h3>" + esc(p.name) + "</h3>" +

@@ -28,8 +28,8 @@
   promo.className = "full promo-picker";
   promo.innerHTML = '<legend>Promo price <small>optional — the promo price becomes the selling price; member discounts come on top</small></legend>' +
     '<div class="promo-grid">' +
-    '<label>Type<select name="promo_type"><option value="">No promo</option><option value="percent">Percent off (%)</option><option value="amount">Amount off (Rp)</option></select></label>' +
-    '<label>Value<input name="promo_value" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 20"></label>' +
+    '<label>Type<select name="promo_type"><option value="">No promo</option><option value="percent">Percent off (%)</option><option value="amount">Promo price (Rp)</option></select></label>' +
+    '<label><span data-promo-value-label>Value</span><input name="promo_value" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 20"></label>' +
     '<label>Ends on <small>(optional)</small><input name="promo_until" type="date"></label>' +
     '<label class="promo-badge-opt"><input type="checkbox" name="promo_badge" checked> Show <span class="promo-chip">PROMO</span> badge</label></div>' +
     '<p class="promo-preview" data-promo-preview></p>';
@@ -44,9 +44,10 @@
   function paintPromo() {
     const pv = promoValue(), on = !!pf("promo_type").value;
     pf("promo_value").disabled = pf("promo_until").disabled = pf("promo_badge").disabled = !on;
-    pf("promo_value").placeholder = pf("promo_type").value === "amount" ? "e.g. 10000" : "e.g. 20";
+    promo.querySelector("[data-promo-value-label]").textContent = pf("promo_type").value === "amount" ? "Promo price (Rp)" : pf("promo_type").value === "percent" ? "Percent off (%)" : "Value";
+    pf("promo_value").placeholder = pf("promo_type").value === "amount" ? "e.g. 41000 (the new selling price)" : "e.g. 20 (= 20% off)";
     const out = promo.querySelector("[data-promo-preview]"), price = Number(form.elements.price && form.elements.price.value) || 0;
-    if (!pv) { out.textContent = on ? "Enter how much off." : ""; out.className = "promo-preview"; return; }
+    if (!pv) { out.textContent = on ? (pf("promo_type").value === "amount" ? "Enter the promo selling price." : "Enter the percent off.") : ""; out.className = "promo-preview"; return; }
     if (pv.type === "percent" && pv.value >= 100) { out.textContent = "Percent must be below 100."; out.className = "promo-preview warn"; return; }
     const saved = { ...L.promos() }; const tmp = "__preview";
     L.setPromos({ ...saved, [tmp]: pv });
@@ -54,7 +55,7 @@
     L.setPromos(saved);
     out.className = "promo-preview" + (r ? "" : " warn");
     out.innerHTML = r ? "Selling price: <s>" + rp(price) + "</s> <b>" + rp(r.price) + "</b> (" + r.label + ")" + (pv.until ? " · until " + pv.until : "")
-      : (pv.until && new Date(pv.until + "T23:59:59+08:00") < new Date() ? "This end date has passed — the promo is not active." : "Promo would not lower the price.");
+      : (pv.until && new Date(pv.until + "T23:59:59+08:00") < new Date() ? "This end date has passed — the promo is not active." : (pv.type === "amount" ? "The promo price must be lower than the normal price (" + rp(price) + ")." : "Promo would not lower the price."));
   }
   promo.addEventListener("input", paintPromo);
   promo.addEventListener("change", paintPromo);

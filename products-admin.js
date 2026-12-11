@@ -13,7 +13,7 @@
   /** Price cell: promo price + crossed-out normal price + PROMO tag when a promo is active. */
   const priceHtml = p => {
     const pr = window.NLLabels && NLLabels.promoOf(p, p.price);
-    return pr ? '<span class="pc-promo-tag">PROMO ' + esc(pr.label) + '</span><s class="pc-old">' + fmt(p.price) + "</s><b class=\"pc-new\">" + fmt(pr.price) + "</b>" : fmt(p.price);
+    return pr ? '<span class="pc-promo-tag">PROMO</span><s class="pc-old">' + fmt(p.price) + "</s><b class=\"pc-new\">" + fmt(pr.price) + "</b>" : fmt(p.price);
   };
   const rows = () => (typeof productRows !== "undefined" && Array.isArray(productRows) ? productRows : []);
   const stock = p => Math.max(0, Math.floor(Number(p.stock_quantity) || 0));
