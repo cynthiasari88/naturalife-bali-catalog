@@ -11,6 +11,37 @@ const tr = {
 
 let products = [], cart = {}, category = "All", lang = "en", submitting = false, storeSettings = null;
 
+/* The cart is kept on this device, so a refresh or closing the browser does not empty it (kept 14 days). */
+const CART_KEY = "nl-cart-v1", CART_DAYS = 14;
+function readSavedCart() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CART_KEY) || "null");
+    if (!saved || !saved.items || Date.now() - Number(saved.at || 0) > CART_DAYS * 864e5) return {};
+    const out = {};
+    for (const [id, q] of Object.entries(saved.items)) { const n = Math.floor(Number(q)); if (/^[A-Za-z0-9_-]{1,64}$/.test(id) && n > 0 && n <= 999) out[id] = n; }
+    return out;
+  } catch (e) { return {}; }
+}
+function saveCart() {
+  try {
+    const items = JSON.stringify(cart), old = JSON.parse(localStorage.getItem(CART_KEY) || "null");
+    if (old && JSON.stringify(old.items) === items && Date.now() - old.at < 864e5) return; // unchanged (also stops tabs echoing each other)
+    if (Object.keys(cart).length) localStorage.setItem(CART_KEY, JSON.stringify({ items: cart, at: Date.now() }));
+    else if (old) localStorage.removeItem(CART_KEY);
+  } catch (e) { /* private mode: cart just isn't kept */ }
+}
+/** After the catalogue loads: drop products that are gone or sold out, and lower amounts above the stock. */
+function fitCartToStock() {
+  if (!products.length) return;
+  for (const id of Object.keys(cart)) {
+    const p = products.find(x => x.id === id), max = Math.max(0, Number(p && p.stock_quantity) || 0);
+    if (!p || !max) delete cart[id]; else if (cart[id] > max) cart[id] = max;
+  }
+}
+cart = readSavedCart();
+// Another tab changed the cart → show the same cart here.
+window.addEventListener("storage", e => { if (e.key === CART_KEY) { cart = readSavedCart(); renderCart(); } });
+
 const $ = s => document.querySelector(s);
 const money = n => new Intl.NumberFormat("id-ID", { style:"currency", currency:"IDR", maximumFractionDigits:0 }).format(Number(n) || 0);
 const t = key => (tr[lang] && tr[lang][key]) || key;
@@ -25,6 +56,7 @@ async function loadProducts() {
     if (!response.ok) throw new Error("Catalog request failed: " + response.status);
     products = (await response.json()).filter(p => p && p.id && p.name);
     if (window.NLLabels) { await window.NLLabels.load(); products = products.map(p => window.NLLabels.applyPromo(p)); } // promo price = selling price
+    fitCartToStock();
     renderFilters(); renderProducts(); renderCart();
   } catch (error) {
     console.error(error);
@@ -90,6 +122,7 @@ function cartTotal() {
 }
 
 function renderCart() {
+  saveCart();
   const entries = Object.entries(cart).filter(([id, qty]) => qty > 0 && products.some(p => p.id === id));
   $("#cart-count").textContent = entries.reduce((s, [, q]) => s + q, 0);
   $("#cart-items").innerHTML = entries.map(([id, qty]) => {
