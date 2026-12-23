@@ -22,6 +22,13 @@
   const weightField = form.elements.weight && form.elements.weight.closest("label");
   if (weightField) weightField.insertAdjacentElement("afterend", ship); else box.insertAdjacentElement("beforebegin", ship);
   const shipInput = ship.querySelector("input");
+  /* Instant delivery only: frozen / chilled products that must not travel by JNE. */
+  const instant = document.createElement("label");
+  instant.className = "full instant-only-opt";
+  instant.innerHTML = '<input type="checkbox" name="instant_only"><span><b>❄️ Instant delivery only</b> — frozen / chilled, or anything that spoils on a long trip.' +
+    '<small>Customers can only choose GoSend / GrabExpress (Bali) or self pickup for an order with this product. JNE is hidden, and the shop shows a “❄ Instant delivery only” note.</small></span>';
+  ship.insertAdjacentElement("afterend", instant);
+  const instantInput = instant.querySelector("input");
 
   /* ---------- Promo price ---------- */
   const promo = document.createElement("fieldset");
@@ -85,6 +92,7 @@
     set(p.id && L.isSaved(p) ? L.labelsFor(p) : L.suggest(p));
     const g = p.id ? Number(L.shipGrams()[String(p.id)]) : 0;
     shipInput.value = g > 0 ? g : "";
+    instantInput.checked = !!(p.id && L.instantOnly && L.instantOnly()[String(p.id)]);
     const pr = p.id ? L.promos()[String(p.id)] : null;
     pf("promo_type").value = pr ? pr.type : ""; pf("promo_value").value = pr ? pr.value : ""; pf("promo_until").value = pr && pr.until ? pr.until : "";
     pf("promo_badge").checked = pr ? pr.badge !== false : true;
@@ -113,16 +121,18 @@
     const was = Object.prototype.hasOwnProperty.call(map, key);
     const labelsChanged = was || choice.join() !== L.suggest(p).join();
     const g = Math.round(Number(shipInput.value) || 0), gramsChanged = (Number(grams[key]) || 0) !== g;
-    if (!labelsChanged && !gramsChanged && !promoChanged) return;
+    const io = { ...(L.instantOnly ? L.instantOnly() : {}) }, ioOn = instantInput.checked, ioChanged = !!io[key] !== ioOn;
+    if (!labelsChanged && !gramsChanged && !promoChanged && !ioChanged) return;
+    if (ioOn) io[key] = true; else delete io[key];
     if (pv) promos[key] = pv; else delete promos[key];
     if (labelsChanged) map[key] = choice;
     if (g > 0) grams[key] = g; else delete grams[key];
     const now = new Date().toISOString();
     const { error } = await db.from("store_homepage_pages").upsert(
-      { slug: L.SLUG, title: "Product diet labels, shipping weights & promos", status: "published", page_schema: { version: 1, labels: map, ship_grams: grams, promos }, updated_at: now, published_at: now },
+      { slug: L.SLUG, title: "Product diet labels, shipping weights, promos & instant-only", status: "published", page_schema: { version: 1, labels: map, ship_grams: grams, promos, instant_only: io }, updated_at: now, published_at: now },
       { onConflict: "slug" });
-    if (error) throw new Error("Product saved, but the diet labels / shipping weight / promo were not: " + error.message);
-    L.setSaved(map); L.setShipGrams(grams); L.setPromos(promos);
+    if (error) throw new Error("Product saved, but the diet labels / shipping weight / promo / instant-only setting were not: " + error.message);
+    L.setSaved(map); L.setShipGrams(grams); L.setPromos(promos); if (L.setInstantOnly) L.setInstantOnly(io);
   }
   // Labels / weight / promo, then the B2B prices (admin-b2b.js).
   window.NLAdminLabels = { save: async (id, p) => { await save(id, p); if (window.NLAdminB2B) await window.NLAdminB2B.save(id); } };

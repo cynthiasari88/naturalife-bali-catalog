@@ -72,6 +72,7 @@
   /* ---------- saved choices (admin) ---------- */
   let saved = {}; // { productId: ["VGN","GF"] }
   let shipGrams = {}; // { productId: 900 } — shipping weight per item, set in the admin
+  let instantOnly = {}; // { productId: true } — frozen/chilled: GoSend / GrabExpress or self pickup only, never JNE
   let promos = {}; // { productId: { type: "percent"|"amount", value: 20, until: "2026-12-31", badge: true } }
 
   /* ---------- promo price (same formula as the server, index.ts promoPrice) ---------- */
@@ -102,6 +103,7 @@
         saved = ps.labels && typeof ps.labels === "object" ? ps.labels : {};
         shipGrams = ps.ship_grams && typeof ps.ship_grams === "object" ? ps.ship_grams : {};
         promos = ps.promos && typeof ps.promos === "object" ? ps.promos : {};
+        instantOnly = ps.instant_only && typeof ps.instant_only === "object" ? ps.instant_only : {};
         return saved;
       })
       .catch(() => saved);
@@ -136,7 +138,18 @@
       '<li class="diet-badge tone-' + DEFS[k].tone + '" title="' + esc(name(k, lang)) + '"><abbr title="' + esc(name(k, lang)) + '">' + k + "</abbr></li>").join("") + "</ul>" : "";
   }
 
+  const INSTANT = { en: "❄ Instant delivery only (GoSend / Grab, Bali) or pickup", id: "❄ Hanya kurir instan (GoSend / Grab, Bali) atau ambil sendiri", ru: "❄ Только экспресс-доставка (GoSend / Grab, Бали) или самовывоз" };
+  const INSTANT_SHORT = { en: "❄ Instant delivery only", id: "❄ Hanya kurir instan", ru: "❄ Только экспресс-доставка" };
+  /** Small note for products that cannot go by JNE. */
+  function instantNote(p, lang, long) {
+    if (!(p && instantOnly[String(p.id)])) return "";
+    const t = (long ? INSTANT : INSTANT_SHORT)[lang] || (long ? INSTANT : INSTANT_SHORT).en;
+    return '<p class="instant-only-note" title="' + esc(INSTANT[lang] || INSTANT.en) + '">' + esc(t) + "</p>";
+  }
+
   window.NLLabels = { DEFS, ORDER, SLUG, suggest, load, labelsFor, isSaved, saved: () => saved, setSaved: s => { saved = s || {}; },
     shipGrams: () => shipGrams, setShipGrams: m => { shipGrams = m || {}; },
-    promos: () => promos, setPromos: m => { promos = m || {}; }, promoOf, applyPromo, packSize, badges, name };
+    promos: () => promos, setPromos: m => { promos = m || {}; },
+    instantOnly: () => instantOnly, setInstantOnly: m => { instantOnly = m || {}; }, isInstantOnly: p => !!(p && instantOnly[String(p.id || p)]),
+    instantNote, promoOf, applyPromo, packSize, badges, name };
 })();

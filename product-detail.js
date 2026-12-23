@@ -51,7 +51,7 @@
       '<div class="pd-body"><div class="pd-photo">' + (p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '">' : '<span class="pd-initials">' + esc(p.name.slice(0, 2).toUpperCase()) + "</span>") +
       (promo && promo.badge ? '<span class="promo-badge">PROMO</span>' : "") + "</div>" +
       '<div class="pd-info"><span class="product-category">' + esc(p.category || "Other") + '</span><h2 id="pd-title">' + esc(p.name) + "</h2>" +
-      (pack ? '<p class="product-pack">' + esc(pack) + "</p>" : "") + (N ? N.badges(p, L(), 11) : "") +
+      (pack ? '<p class="product-pack">' + esc(pack) + "</p>" : "") + (N ? N.badges(p, L(), 11) : "") + (N && N.instantNote ? N.instantNote(p, L(), true) : "") +
       (B ? '<p class="pd-price b2b"><strong>' + rp(B.unit(p, Math.max(1, n))) + "</strong> <small>/ pack · B2B</small></p>" + B.tiersTable(p)
         : '<p class="pd-price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + rp(p.original_price) + "</s> " : "") + "<strong>" + rp(p.price) + "</strong></p>") +
       (until ? '<p class="pd-until">' + esc(tx("promoUntil", { d: until })) + "</p>" : "") +

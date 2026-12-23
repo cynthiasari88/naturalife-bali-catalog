@@ -91,7 +91,7 @@ function renderProducts() {
       '<span class="detail-hint" aria-hidden="true">' + esc(window.NLDetail ? NLDetail.text("view") : "View details") + "</span>" +
       '</div><div class="product-info">' +
       '<span class="product-category">' + esc(p.category || "Other") + "</span><h3>" + esc(p.name) + "</h3>" +
-      (L.packSize(p) ? '<p class="product-pack">' + esc(L.packSize(p)) + "</p>" : "") + L.badges(p, lang) +
+      (L.packSize(p) ? '<p class="product-pack">' + esc(L.packSize(p)) + "</p>" : "") + L.badges(p, lang) + (L.instantNote ? L.instantNote(p, lang) : "") +
       '<div class="product-bottom">' + (b2b ? window.NLB2B.cardPrice(p) : '<span class="price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + money(p.original_price) + "</s>" : "") + money(p.price) + "</span>") +
       '<button class="add-button" data-add="' + esc(p.id) + '" ' + (out ? "disabled" : "") + ">" +
       (out ? esc(t("unavailable")) : esc(t("add")) + " +") + "</button></div></div></article>";

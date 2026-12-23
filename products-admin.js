@@ -14,7 +14,8 @@
   const priceHtml = p => {
     const pr = window.NLLabels && NLLabels.promoOf(p, p.price);
     const b2b = window.NLAdminB2B && NLAdminB2B.has(p.id) ? '<span class="pc-b2b-tag">B2B</span>' : "";
-    return (pr ? '<span class="pc-promo-tag">PROMO</span><s class="pc-old">' + fmt(p.price) + "</s><b class=\"pc-new\">" + fmt(pr.price) + "</b>" : fmt(p.price)) + b2b;
+    const L = window.NLLabels, ice = L && L.isInstantOnly && L.isInstantOnly(p) ? '<span class="pc-instant-tag" title="Instant delivery only (no JNE)">❄ Instant</span>' : "";
+    return (pr ? '<span class="pc-promo-tag">PROMO</span><s class="pc-old">' + fmt(p.price) + "</s><b class=\"pc-new\">" + fmt(pr.price) + "</b>" : fmt(p.price)) + b2b + ice;
   };
   const rows = () => (typeof productRows !== "undefined" && Array.isArray(productRows) ? productRows : []);
   const stock = p => Math.max(0, Math.floor(Number(p.stock_quantity) || 0));
