@@ -171,13 +171,42 @@
     if (m && !out.text) out.text = decodeURIComponent(m[1].replace(/\+/g, " "));
     return out.text || out.coords ? out : null;
   }
+  /* Short links (maps.app.goo.gl …) can only be opened by our server. To make that fast:
+     1) the server is woken up as soon as the paste box is on screen (a sleeping server needs a few seconds to start),
+     2) if the first try has no answer after 2.5 s a second try is sent, and the first good answer wins (max 7 s),
+     3) links that were opened before are remembered on this device. */
+  const LINK_CACHE = "nl-maplink:";
+  let warmedAt = 0;
+  function warm() {
+    if (Date.now() - warmedAt < 120000) return;
+    warmedAt = Date.now();
+    timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: "" }) }, 10000).catch(() => {});
+  }
+  function askServer(u, ms) {
+    return timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) }, ms)
+      .then(async r => {
+        const b = await r.json().catch(() => ({}));
+        dbg.server = (b.v || "old server") + " " + (b.ms != null ? b.ms + "ms" : "");
+        if (!r.ok || !b.ok || !b.url) throw new Error("link");
+        return b;
+      });
+  }
+  function firstGood(starters) { // like Promise.any, with tries started later
+    return new Promise((resolve, reject) => {
+      let left = starters.length, done = false;
+      starters.forEach(([delay, go]) => setTimeout(() => {
+        if (done) { left--; return; }
+        go().then(v => { if (!done) { done = true; resolve(v); } })
+          .catch(e => { if (--left === 0 && !done) reject(e); });
+      }, delay));
+    });
+  }
   async function expandLink(u) {
     if (!/^(https?:\/\/)(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple)\//i.test(u)) return { url: u };
-    const r = await timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) }, 8000);
-    const b = await r.json().catch(() => ({}));
-    dbg.server = (b.v || "old server") + " " + (b.ms != null ? b.ms + "ms" : "");
-    if (!r.ok || !b.ok) throw new Error("link");
-    return b; // { url, place? } — the server also looks up the address of the pin
+    try { const hit = JSON.parse(localStorage.getItem(LINK_CACHE + u) || "null"); if (hit && hit.url && Date.now() - hit.at < 30 * 864e5) { dbg.server = "remembered"; return hit; } } catch (e) {}
+    const b = await firstGood([[0, () => askServer(u, 7000)], [2500, () => askServer(u, 4500)]]);
+    try { localStorage.setItem(LINK_CACHE + u, JSON.stringify({ url: b.url, place: b.place || null, at: Date.now() })); } catch (e) {}
+    return b; // { url, place? }
   }
   const DEBUG = /[?&#]debug=1/.test(location.href);
   let dbg = {};
@@ -279,7 +308,7 @@
     lastText = text;
     show("reading");
     dbg = { t0: Date.now() };
-    setTimeout(() => { if (id === run && status.querySelector(".addr-reading")) { run++; lastText = ""; show("warn", c("slow")); setCollapsed(false); } }, 15000);
+    setTimeout(() => { if (id === run && status.querySelector(".addr-reading")) { run++; lastText = ""; show("warn", c("slow")); setCollapsed(false); } }, 12000);
     let coords = null, pinNote = "", street = null;
     try {
       const link = (text.match(/https?:\/\/\S+/) || [])[0];
@@ -319,6 +348,10 @@
       show("warn", c("notFound")); setCollapsed(false);
     }
   }
+
+  // Wake the server when the paste box shows up or is touched, so opening a map link is quick.
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) warm(); }).observe(paste);
+  ["focus", "pointerdown", "touchstart"].forEach(ev => box.addEventListener(ev, warm, { passive: true }));
 
   let timer = 0;
   box.addEventListener("paste", () => setTimeout(() => handle(box.value), 0));
