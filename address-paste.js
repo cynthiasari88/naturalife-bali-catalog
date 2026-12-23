@@ -177,7 +177,22 @@
      3) links that were opened before are remembered on this device. */
   const LINK_CACHE = "nl-maplink:";
   let warmedAt = 0;
+  const MAP_HOSTS = ["https://fvxbssqitctrdmxysiqb.supabase.co", "https://api.bigdatacloud.net", "https://photon.komoot.io", "https://nominatim.openstreetmap.org"];
+  let preconnected = false;
+  function preconnect() { // open the connections early (Safari with iCloud Private Relay is slow to connect to a new site)
+    if (preconnected) return; preconnected = true;
+    MAP_HOSTS.forEach(h => { const l = document.createElement("link"); l.rel = "preconnect"; l.href = h; l.crossOrigin = "anonymous"; document.head.appendChild(l); });
+    try { window.NLAddress.data.provinces().then(() => window.NLAddress.data.province("51")).catch(() => {}); } catch (e) {} // Bali area list ready before the paste
+  }
+  let touchedAt = 0;
+  function warmLookups() { // the customer is about to paste: make a real (tiny) request so the connection is open and fast
+    if (Date.now() - touchedAt < 120000) return;
+    touchedAt = Date.now();
+    timed("https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=id&latitude=-8.69&longitude=115.26", {}, 5000).catch(() => {});
+    timed("https://photon.komoot.io/reverse?lat=-8.69&lon=115.26", {}, 5000).catch(() => {});
+  }
   function warm() {
+    preconnect();
     if (Date.now() - warmedAt < 120000) return;
     warmedAt = Date.now();
     timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: "" }) }, 10000).catch(() => {});
@@ -234,12 +249,24 @@
       return { street, text: [street, a.hamlet, a.village || a.suburb || a.quarter || a.neighbourhood, a.city_district || a.municipality || a.district, a.county || a.city || a.town || a.regency, a.state, a.postcode].filter(Boolean).join(", ") };
     }
   };
-  /** Resolves with { d, rv } from the first service whose answer gives a district, or the best partial one. */
-  function areaFromPin(addressText, coords) {
-    return new Promise(resolve => {
+  /** Resolves with { d, rv } from the first service whose answer gives a district, or the best partial one.
+      Never waits more than 4 s; after 2 s a partial answer is used. Pins looked up before are remembered on this device. */
+  const PIN_CACHE = "nl-pin:";
+  const pinKey = co => PIN_CACHE + co.lat.toFixed(5) + "," + co.lng.toFixed(5);
+  async function areaFromPin(addressText, coords) {
+    try {
+      const hit = JSON.parse(localStorage.getItem(pinKey(coords)) || "null");
+      if (hit && hit.rv && Date.now() - hit.at < 90 * 864e5) {
+        const d = await detect([addressText, hit.rv.text].filter(Boolean).join(", "), coords);
+        if (d && d.district) { dbg.pin = "remembered"; return { d, rv: hit.rv }; }
+      }
+    } catch (e) {}
+    const res = await new Promise(resolve => {
       const names = Object.keys(REVERSE);
       let left = names.length, partial = null, done = false;
       const finish = v => { if (!done) { done = true; resolve(v); } };
+      setTimeout(() => { if (partial) finish(partial); }, 2000);
+      setTimeout(() => finish(partial), 4500);
       names.forEach(name => {
         const t = Date.now();
         REVERSE[name](coords)
@@ -249,10 +276,12 @@
             if (d && d.district) finish({ d, rv });
             else if (d && d.province && !partial) partial = { d, rv };
           })
-          .catch(() => { dbg[name] = "failed"; })
+          .catch(() => { dbg[name] = "failed " + ((Date.now() - t) / 1000).toFixed(1) + "s"; })
           .finally(() => { if (--left === 0) finish(partial); });
       });
     });
+    if (res && res.d && res.d.district) try { localStorage.setItem(pinKey(coords), JSON.stringify({ rv: res.rv, at: Date.now() })); } catch (e) {}
+    return res;
   }
 
   /* ---------- UI ---------- */
@@ -351,7 +380,7 @@
 
   // Wake the server when the paste box shows up or is touched, so opening a map link is quick.
   if ("IntersectionObserver" in window) new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) warm(); }).observe(paste);
-  ["focus", "pointerdown", "touchstart"].forEach(ev => box.addEventListener(ev, warm, { passive: true }));
+  ["focus", "pointerdown", "touchstart"].forEach(ev => box.addEventListener(ev, () => { warm(); warmLookups(); }, { passive: true }));
 
   let timer = 0;
   box.addEventListener("paste", () => setTimeout(() => handle(box.value), 0));
