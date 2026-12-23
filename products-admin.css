@@ -213,3 +213,16 @@
 .instant-only-opt input{width:auto!important;margin:3px 0 0;flex:none;transform:scale(1.15)}
 .instant-only-opt small{display:block;margin-top:3px;font-size:12.5px;color:#4d6577;font-weight:400}
 .pc-instant-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e3eef7;color:#24425a;font-size:11px;font-weight:700;vertical-align:middle}
+/* Printable receipt (Orders → order details) */
+.receipt-panel{margin:18px 0 6px;padding:16px 18px;border:1px solid #d9e2da;border-radius:14px;background:#f6f8f5}
+.receipt-panel h3{margin:0 0 10px;font-size:16px}
+.receipt-panel h3 small{font-size:12px;color:#2f6b45;margin-left:6px}
+.receipt-controls{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.receipt-controls label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600}
+.receipt-controls select,.receipt-controls input{min-width:120px;padding:8px 10px;border:1px solid #cfd8d0;border-radius:9px;font:inherit;font-weight:400;background:#fff}
+.receipt-actions{display:flex;gap:8px;flex-wrap:wrap}
+.receipt-actions .btn{padding:10px 14px}
+.receipt-note{font-size:12.5px;color:#55635a;margin:10px 0 0;line-height:1.45}
+.receipt-preview{margin-top:12px;display:flex;justify-content:center;background:#e9ece8;border-radius:10px;padding:14px;max-height:460px;overflow:auto}
+.receipt-preview img{width:260px;max-width:100%;height:auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+tr.receipt-adjust td{font-style:italic;color:#55635a}
