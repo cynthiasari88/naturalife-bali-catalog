@@ -18,6 +18,9 @@
       mapsHint: "Open Google Maps, find your home, tap Share → Copy link, and paste it here.", detail: "House / villa number, building name", detailPh: "e.g. Villa Kenanga No. 7", optional: "optional",
       whatsapp: "WhatsApp number", whatsappPh: "+62 812 3456 7890", email: "Email", emailPh: "you@example.com",
       password: "Password", passwordPh: "At least 8 characters", password2: "Confirm password", password2Ph: "Type your password again",
+      bizToggle: "I'm buying for a business (B2B / corporate prices)", company: "Company / business name", companyPh: "e.g. Kopi Sanur Cafe", bizType: "Type of business",
+      bizTypes: ["Cafe / restaurant", "Bakery", "Hotel / villa", "Shop / reseller", "Catering", "Other"], bizNote: "We review B2B applications and approve them on WhatsApp/Telegram — usually within a day.",
+      err_invalid_company: "Please enter your company or business name.", b2bSent: "Your B2B application has been sent. You'll see the B2B bulk prices as soon as we approve it.",
       signUp: "Sign up", signUpNote: "Member discounts apply automatically at checkout.", back: "← Back", working: "Please wait…",
       signinTitle: "Welcome back", signinIntro: "Sign in to get your member discounts.", forgot: "Forgot your password? Message us on WhatsApp.", newHere: "New here?",
       thanksTitle: "Thank you for being our loyal member.", thanksText: "Now you can use the member discount of 5%–15%.", codeLabel: "Member Exclusives",
@@ -38,6 +41,9 @@
       mapsHint: "Buka Google Maps, cari rumah Anda, ketuk Bagikan → Salin link, lalu tempel di sini.", detail: "Nomor rumah / villa, nama gedung", detailPh: "contoh: Villa Kenanga No. 7", optional: "opsional",
       whatsapp: "Nomor WhatsApp", whatsappPh: "+62 812 3456 7890", email: "Email", emailPh: "anda@contoh.com",
       password: "Kata sandi", passwordPh: "Minimal 8 karakter", password2: "Ulangi kata sandi", password2Ph: "Ketik ulang kata sandi Anda",
+      bizToggle: "Saya membeli untuk usaha (harga B2B / korporat)", company: "Nama perusahaan / usaha", companyPh: "mis. Kopi Sanur Cafe", bizType: "Jenis usaha",
+      bizTypes: ["Kafe / restoran", "Bakery", "Hotel / villa", "Toko / reseller", "Katering", "Lainnya"], bizNote: "Pengajuan B2B kami cek dan setujui — biasanya dalam 1 hari.",
+      err_invalid_company: "Mohon isi nama perusahaan atau usaha Anda.", b2bSent: "Pengajuan B2B Anda sudah terkirim. Harga grosir B2B akan tampil setelah kami setujui.",
       signUp: "Daftar", signUpNote: "Diskon member otomatis terpakai saat checkout.", back: "← Kembali", working: "Mohon tunggu…",
       signinTitle: "Selamat datang kembali", signinIntro: "Masuk untuk mendapatkan diskon member Anda.", forgot: "Lupa kata sandi? Hubungi kami lewat WhatsApp.", newHere: "Belum punya akun?",
       thanksTitle: "Terima kasih telah menjadi member setia kami.", thanksText: "Sekarang Anda bisa memakai diskon member 5%–15%.", codeLabel: "Member Exclusives",
@@ -58,6 +64,9 @@
       mapsHint: "Откройте Google Maps, найдите свой дом, нажмите «Поделиться» → «Копировать ссылку» и вставьте сюда.", detail: "Номер дома / виллы, здание", detailPh: "напр. Villa Kenanga No. 7", optional: "необязательно",
       whatsapp: "Номер WhatsApp", whatsappPh: "+62 812 3456 7890", email: "Email", emailPh: "you@example.com",
       password: "Пароль", passwordPh: "Не менее 8 символов", password2: "Повторите пароль", password2Ph: "Введите пароль ещё раз",
+      bizToggle: "Покупаю для бизнеса (цены B2B)", company: "Название компании", companyPh: "напр. Kopi Sanur Cafe", bizType: "Тип бизнеса",
+      bizTypes: ["Кафе / ресторан", "Пекарня", "Отель / вилла", "Магазин / реселлер", "Кейтеринг", "Другое"], bizNote: "Мы проверяем заявки B2B — обычно в течение дня.",
+      err_invalid_company: "Укажите название компании.", b2bSent: "Заявка B2B отправлена. Оптовые цены B2B появятся после одобрения.",
       signUp: "Зарегистрироваться", signUpNote: "Скидки участника применяются автоматически при оформлении.", back: "← Назад", working: "Подождите…",
       signinTitle: "С возвращением", signinIntro: "Войдите, чтобы получить скидки участника.", forgot: "Забыли пароль? Напишите нам в WhatsApp.", newHere: "Впервые у нас?",
       thanksTitle: "Спасибо, что вы с нами!", thanksText: "Теперь вам доступна скидка участника 5%–15%.", codeLabel: "Скидки участника",
@@ -103,12 +112,21 @@
   dialog.className = "member-dialog";
   dialog.setAttribute("aria-labelledby", "member-title");
   document.body.appendChild(dialog);
-  let step = "choose";
+  let step = "choose", appliedB2B = false;
 
   const field = (name, type, label, ph, opts = {}) =>
     '<label class="mf"><span>' + esc(label) + (opts.optional ? ' <em>(' + esc(t("optional")) + ")</em>" : "") + "</span>" +
     '<input name="' + name + '" type="' + type + '" placeholder="' + esc(ph) + '"' + (opts.optional ? "" : " required") + (opts.auto ? ' autocomplete="' + opts.auto + '"' : "") + (opts.extra || "") + ">" +
     (opts.hint ? "<small>" + esc(opts.hint) + "</small>" : "") + "</label>";
+
+  /** "Buying for a business?" — company name + type, sent with the sign-up as a B2B application. */
+  function bizFields() {
+    const types = (COPY[lang()] || COPY.en).bizTypes || COPY.en.bizTypes;
+    return '<label class="mf-biz"><input type="checkbox" name="is_business" data-biz-toggle> <span>' + esc(t("bizToggle")) + "</span></label>" +
+      '<div class="mf-biz-fields" data-biz-fields hidden>' + field("b2b_company", "text", t("company"), t("companyPh"), { optional: true, extra: ' maxlength="120" autocomplete="organization"' }) +
+      '<label class="mf"><span>' + esc(t("bizType")) + '</span><select name="b2b_type">' + types.map(x => "<option>" + esc(x) + "</option>").join("") + "</select></label>" +
+      "<small class=\"mf-biz-note\">" + esc(t("bizNote")) + "</small></div>";
+  }
 
   function langPills() {
     return '<div class="member-langs" role="group" aria-label="Language">' + ["en", "id", "ru"].map(l => '<button type="button" data-lang="' + l + '" aria-pressed="' + (lang() === l) + '">' + l.toUpperCase() + "</button>").join("") + "</div>";
@@ -133,6 +151,7 @@
         field("email", "email", t("email"), t("emailPh"), { auto: "email" }) +
         '<div class="mf-row">' + field("password", "password", t("password"), t("passwordPh"), { auto: "new-password", extra: ' minlength="8"' }) +
         field("password2", "password", t("password2"), t("password2Ph"), { auto: "new-password" }) + "</div>" +
+        bizFields() +
         '<input name="website" tabindex="-1" autocomplete="off" class="member-hp" aria-hidden="true">' +
         '<p class="member-error" role="alert"></p>' +
         '<div class="member-submit"><button type="submit" class="member-btn">' + esc(t("signUp")) + "</button><small>" + esc(t("signUpNote")) + "</small></div></form>" +
@@ -149,6 +168,7 @@
     } else if (step === "thanks") {
       html += '<div class="member-celebrate" aria-hidden="true">🌿</div><h2 id="member-title">' + esc(t("thanksTitle")) + '</h2><p class="member-intro big">' + esc(t("thanksText")) + "</p>" +
         tiersHtml() + '<small class="member-note">' + esc(t("codeNote")) + "</small>" +
+        (appliedB2B ? '<p class="member-b2b-sent">🏢 ' + esc(t("b2bSent")) + "</p>" : "") +
         '<button type="button" class="member-btn wide" data-close>' + esc(t("shop")) + "</button>";
     } else if (step === "back") {
       html += '<div class="member-celebrate" aria-hidden="true">🌿</div><h2 id="member-title">' + esc(t("backTitle", state && state.member && state.member.name.split(" ")[0])) + '</h2><p class="member-intro">' + esc(t("backText")) + "</p>" +
@@ -185,14 +205,17 @@
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test((data.email || "").trim())) return formError(form, "invalid_email");
       if ((data.password || "").length < 8) return formError(form, "weak_password");
       if (data.password !== data.password2) return formError(form, "mismatch");
+      if (data.is_business && (data.b2b_company || "").trim().length < 2) return formError(form, "invalid_company");
     } else if (!data.email || !data.password) return formError(form, "wrong_login");
     btn.disabled = true; btn.textContent = t("working");
     try {
       const body = kind === "signup"
-        ? { action: "member_signup", name: data.name, maps_link: data.maps_link, address_detail: data.address_detail, phone: data.phone, email: data.email, password: data.password, website: data.website }
+        ? { action: "member_signup", name: data.name, maps_link: data.maps_link, address_detail: data.address_detail, phone: data.phone, email: data.email, password: data.password, website: data.website,
+            ...(data.is_business ? { b2b_company: data.b2b_company, b2b_type: data.b2b_type } : {}) }
         : { action: "member_login", email: data.email, password: data.password };
       const r = await api(body);
       visit.set(SEEN);
+      appliedB2B = kind === "signup" && !!data.is_business;
       save({ token: r.token, member: r.member });
       step = kind === "signup" ? "thanks" : "back"; render();
     } catch (e) {
@@ -212,6 +235,11 @@
     if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); } catch (err) { /* ignore */ } c.textContent = t("copied"); setTimeout(() => { c.textContent = t("copy"); }, 1600); }
   });
   dialog.addEventListener("submit", e => { e.preventDefault(); submit(e.target); });
+  dialog.addEventListener("change", e => {
+    if (!e.target.matches("[data-biz-toggle]")) return;
+    const box = dialog.querySelector("[data-biz-fields]"); box.hidden = !e.target.checked;
+    if (e.target.checked) box.querySelector("input").focus();
+  });
   dialog.addEventListener("cancel", () => visit.set(SEEN));
   if (langSel) langSel.addEventListener("change", () => { if (dialog.open && !dialog.querySelector("form")) render(); renderMenuItem(); });
 

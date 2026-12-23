@@ -24,7 +24,7 @@
     const c = typeof cart === "object" && cart ? cart : {};
     return Object.entries(c).filter(([, q]) => q > 0).map(([id, qty]) => {
       const p = list.find(x => String(x.id) === String(id)) || {};
-      return { name: p.name || "Item", qty, line_total: (Number(p.price) || 0) * qty };
+      return { name: p.name || "Item", qty, line_total: (typeof unitPrice === "function" ? unitPrice(p, qty) : Number(p.price) || 0) * qty };
     });
   }
   /** Same formula as the checkout, the server and the invoice: products − member discount + (shipping − member shipping discount). */

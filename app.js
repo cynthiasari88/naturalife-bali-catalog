@@ -52,14 +52,15 @@ function renderProducts() {
   grid.innerHTML = list.map(p => {
     const out = Number(p.stock_quantity) <= 0;
     const visual = p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy">' : esc(p.name.slice(0, 2).toUpperCase());
-    const promo = p.promo && p.original_price > p.price ? p.promo : null;
+    const b2b = !!(window.NLB2B && window.NLB2B.active());
+    const promo = !b2b && p.promo && p.original_price > p.price ? p.promo : null; // promos never apply to B2B
     return '<article class="product-card' + (promo ? " has-promo" : "") + '" data-product="' + esc(p.id) + '" tabindex="0" aria-label="' + esc(p.name) + '"><div class="product-visual">' + visual +
       (promo && promo.badge ? '<span class="promo-badge">PROMO</span>' : "") +
       '<span class="detail-hint" aria-hidden="true">' + esc(window.NLDetail ? NLDetail.text("view") : "View details") + "</span>" +
       '</div><div class="product-info">' +
       '<span class="product-category">' + esc(p.category || "Other") + "</span><h3>" + esc(p.name) + "</h3>" +
       (L.packSize(p) ? '<p class="product-pack">' + esc(L.packSize(p)) + "</p>" : "") + L.badges(p, lang) +
-      '<div class="product-bottom"><span class="price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + money(p.original_price) + "</s>" : "") + money(p.price) + "</span>" +
+      '<div class="product-bottom">' + (b2b ? window.NLB2B.cardPrice(p) : '<span class="price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + money(p.original_price) + "</s>" : "") + money(p.price) + "</span>") +
       '<button class="add-button" data-add="' + esc(p.id) + '" ' + (out ? "disabled" : "") + ">" +
       (out ? esc(t("unavailable")) : esc(t("add")) + " +") + "</button></div></div></article>";
   }).join("");
@@ -76,10 +77,15 @@ function renderLegend(list, L) {
   el.innerHTML = keys.map(k => '<span><b class="diet-badge tone-' + L.DEFS[k].tone + '">' + k + "</b> " + esc(L.name(k, lang)) + "</span>").join("");
 }
 
+/** Price per pack for a quantity: B2B tier price for approved business accounts (b2b.js), else the (promo) price. */
+function unitPrice(p, qty) {
+  return window.NLB2B && window.NLB2B.active() ? window.NLB2B.unit(p, qty) : Number(p.price) || 0;
+}
+
 function cartTotal() {
   return Object.entries(cart).reduce((sum, [id, qty]) => {
     const p = products.find(x => x.id === id);
-    return sum + (p ? Number(p.price) * qty : 0);
+    return sum + (p ? unitPrice(p, qty) * qty : 0);
   }, 0);
 }
 
@@ -88,7 +94,9 @@ function renderCart() {
   $("#cart-count").textContent = entries.reduce((s, [, q]) => s + q, 0);
   $("#cart-items").innerHTML = entries.map(([id, qty]) => {
     const p = products.find(x => x.id === id);
-    return '<div class="cart-line"><div><strong>' + esc(p.name) + "</strong><small>" + money(p.price) + (p.weight ? " · " + esc(p.weight) : "") +
+    const b2bNext = window.NLB2B && window.NLB2B.active() ? window.NLB2B.nextTier(p, qty) : "";
+    return '<div class="cart-line"><div><strong>' + esc(p.name) + "</strong><small>" + money(unitPrice(p, qty)) + (p.weight ? " · " + esc(p.weight) : "") +
+      (b2bNext ? '<em class="b2b-next">' + esc(b2bNext) + "</em>" : "") +
       '</small></div><div class="qty-control"><button data-qty="' + esc(id) + '" data-delta="-1" aria-label="Decrease quantity">−</button><b>' + qty +
       '</b><button data-qty="' + esc(id) + '" data-delta="1" aria-label="Increase quantity" ' + (qty >= Number(p.stock_quantity) ? "disabled" : "") + ">+</button></div></div>";
   }).join("") || '<p class="catalog-note">' + esc(t("empty")) + "</p>";

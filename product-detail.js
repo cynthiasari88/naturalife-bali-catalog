@@ -42,7 +42,8 @@
     if (!p) return;
     const N = window.NLLabels;
     const pack = N ? N.packSize(p) : p.weight || "";
-    const promo = p.promo && p.original_price > p.price ? p.promo : null;
+    const B = window.NLB2B && window.NLB2B.active() ? window.NLB2B : null;
+    const promo = !B && p.promo && p.original_price > p.price ? p.promo : null; // no promo for B2B
     const stock = Number(p.stock_quantity) || 0, out = stock <= 0, n = inCart(p.id);
     const until = promo && promo.until ? new Date(promo.until + "T12:00:00+08:00").toLocaleDateString(L() === "id" ? "id-ID" : L() === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long" }) : "";
     dlg.innerHTML =
@@ -51,7 +52,8 @@
       (promo && promo.badge ? '<span class="promo-badge">PROMO</span>' : "") + "</div>" +
       '<div class="pd-info"><span class="product-category">' + esc(p.category || "Other") + '</span><h2 id="pd-title">' + esc(p.name) + "</h2>" +
       (pack ? '<p class="product-pack">' + esc(pack) + "</p>" : "") + (N ? N.badges(p, L(), 11) : "") +
-      '<p class="pd-price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + rp(p.original_price) + "</s> " : "") + "<strong>" + rp(p.price) + "</strong></p>" +
+      (B ? '<p class="pd-price b2b"><strong>' + rp(B.unit(p, Math.max(1, n))) + "</strong> <small>/ pack · B2B</small></p>" + B.tiersTable(p)
+        : '<p class="pd-price' + (promo ? " promo" : "") + '">' + (promo ? "<s>" + rp(p.original_price) + "</s> " : "") + "<strong>" + rp(p.price) + "</strong></p>") +
       (until ? '<p class="pd-until">' + esc(tx("promoUntil", { d: until })) + "</p>" : "") +
       (p.short_description ? '<div class="pd-desc"><h3>' + esc(tx("desc")) + "</h3>" + descHtml(p.short_description) + "</div>" : "") +
       '<div class="pd-actions">' + (!out && stock <= 5 ? '<span class="pd-left">' + esc(tx("left", { n: stock })) + "</span>" : "") +

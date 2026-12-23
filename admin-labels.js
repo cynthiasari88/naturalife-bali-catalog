@@ -124,6 +124,7 @@
     if (error) throw new Error("Product saved, but the diet labels / shipping weight / promo were not: " + error.message);
     L.setSaved(map); L.setShipGrams(grams); L.setPromos(promos);
   }
-  window.NLAdminLabels = { save };
+  // Labels / weight / promo, then the B2B prices (admin-b2b.js).
+  window.NLAdminLabels = { save: async (id, p) => { await save(id, p); if (window.NLAdminB2B) await window.NLAdminB2B.save(id); } };
   L.load().then(() => { if (typeof window.renderProducts === "function" && typeof productRows !== "undefined" && productRows.length) window.renderProducts(); });
 })();

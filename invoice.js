@@ -27,7 +27,7 @@
     const rest = (tag ? lines.slice(1) : lines);
     const pinLine = rest.find(l => /^\[Pin lokasi: https:\/\/maps\.google\.com\/\?q=[-0-9.,]+\]$/.test(l.trim()));
     const pin = pinLine ? pinLine.trim().slice(13, -1) : "";
-    const system = l => l === pinLine || /^\[(Voucher [A-Z0-9-]+: -Rp [\d.]+|Ongkir .+|Member: .+|Member discount \d+%: -Rp [\d.]+|Member shipping discount: -Rp [\d.]+|Self pickup: .+|Pin lokasi: .+|Pickup time: \d\d:\d\d( tomorrow)?|Promo: -Rp [\d.]+|Pickup: immediately)\]$/.test(l.trim());
+    const system = l => l === pinLine || /^\[(Voucher [A-Z0-9-]+: -Rp [\d.]+|Ongkir .+|Member: .+|Member discount \d+%: -Rp [\d.]+|Member shipping discount: -Rp [\d.]+|Self pickup: .+|Pin lokasi: .+|Pickup time: \d\d:\d\d( tomorrow)?|Promo: -Rp [\d.]+|B2B: .+|Pickup: immediately)\]$/.test(l.trim());
     return { service: tag ? tag[1] : "", pin, notes: rest.filter(l => !system(l)).join("\n").trim() };
   }
 

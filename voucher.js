@@ -33,7 +33,7 @@
     const cartObj = typeof cart === "object" && cart ? cart : {};
     return Object.entries(cartObj).reduce((sum, [id, q]) => {
       const p = list.find(x => String(x.id) === String(id));
-      return sum + (p && q > 0 ? (Number(p.price) || 0) * q : 0);
+      return sum + (p && q > 0 ? (typeof unitPrice === "function" ? unitPrice(p, q) : Number(p.price) || 0) * q : 0);
     }, 0);
   }
 
@@ -61,6 +61,7 @@
   if (box) {
     box.addEventListener("click", e => { const b = e.target.closest("[data-member-open]"); if (b && window.NLMember) window.NLMember.open(b.dataset.memberOpen); });
     document.addEventListener("nl-member", render);
+    document.addEventListener("nl-b2b", render);
     form.addEventListener("nl-fulfillment", render);
     const checkoutBtn = document.getElementById("checkout-button");
     if (checkoutBtn) checkoutBtn.addEventListener("click", () => setTimeout(render, 80));

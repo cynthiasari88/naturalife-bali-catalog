@@ -179,3 +179,32 @@
 .pc-old{display:block;font-size:12px;font-weight:500;color:#8a8f88}
 .pc-new{display:block;color:#b23a26}
 .promo-grid label small{display:inline;margin-left:4px;font-weight:400;color:#7b857e}
+/* B2B prices (admin-b2b.js) */
+.form-grid .b2b-picker{grid-column:1/-1}
+.b2b-picker{border:1px solid #c9d8cc;border-radius:12px;padding:12px 14px 12px;margin:0;min-width:0;background:#f5f9f4}
+.b2b-picker legend{padding:0 6px;font-weight:700;font-size:13px;color:#244b3c}
+.b2b-picker legend small{font-weight:400;color:#7b857e;margin-left:4px}
+.b2b-cost{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px 12px;align-items:end}
+.b2b-cost small{font-weight:400;color:#7b857e}
+.b2b-pct{display:flex!important;flex-direction:row!important;align-items:center;gap:6px}
+.b2b-pct input{width:80px!important}
+.b2b-cost-note{margin:8px 0 10px;font-size:12.5px;color:#4d5a52}
+.b2b-tier-head,.b2b-tier{display:grid;grid-template-columns:110px 160px 1fr 34px;gap:8px 10px;align-items:center}
+.b2b-tier-head{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7b857e;margin-bottom:4px}
+.b2b-tier{margin-bottom:6px}
+.b2b-check{font-size:12.5px;color:#7b857e}
+.b2b-check.ok{color:#2f6a45;font-weight:600}
+.b2b-check.low{color:#a86b10;font-weight:600}
+.b2b-check.loss{color:#b23a26;font-weight:700}
+.b2b-x{width:32px;height:32px;border:1px solid #e0ddd4;border-radius:8px;background:#fff;cursor:pointer;font-size:18px;line-height:1}
+.b2b-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.b2b-btn{padding:8px 12px;border:1px solid #c9d8cc;border-radius:9px;background:#fff;font:inherit;font-size:12.5px;font-weight:700;color:#244b3c;cursor:pointer}
+.b2b-btn.suggest{background:#244b3c;color:#fff;border-color:#244b3c}
+.b2b-btn.ghost{color:#8a3a2a;border-color:#ead3cc}
+.b2b-msg{margin:8px 0 0;font-size:12.5px}
+.b2b-msg.ok{color:#2f6a45}.b2b-msg.warn{color:#a3341f}
+.pc-b2b-tag{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#244b3c;color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em}
+@media(max-width:720px){.b2b-cost{grid-template-columns:1fr}.b2b-tier-head{display:none}.b2b-tier{grid-template-columns:80px 1fr 34px}.b2b-check{grid-column:1/-1;order:5}}
+.b2b-unit{display:grid;grid-template-columns:2fr 1fr;gap:10px 12px;margin-bottom:10px;align-items:end}
+.b2b-unit [hidden]{display:none!important}
+@media(max-width:720px){.b2b-unit{grid-template-columns:1fr}}

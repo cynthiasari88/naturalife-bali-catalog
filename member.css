@@ -84,3 +84,11 @@
 }
 @media(prefers-reduced-motion:reduce){.member-dialog[open]{animation:none}}
 .member-card:focus{outline:none}
+/* B2B sign-up (member.js) */
+.mf-biz{display:flex;align-items:flex-start;gap:9px;margin:4px 0 2px;padding:11px 13px;border:1px dashed #c9c1b2;border-radius:12px;background:#fbf8f2;font-size:13.5px;cursor:pointer}
+.mf-biz input{margin-top:2px;accent-color:#244b3c}
+.mf-biz-fields{display:grid;gap:10px;padding:2px 2px 4px}
+.mf-biz-fields[hidden]{display:none}
+.mf-biz-fields select{width:100%;padding:11px 12px;border:1px solid #ddd5c8;border-radius:10px;background:#fff;font:inherit}
+.mf-biz-note,.member-b2b-sent{font-size:12.5px;color:#6f6a62}
+.member-b2b-sent{margin:12px auto 0;max-width:440px;padding:10px 12px;border-radius:10px;background:#eef2ec;color:#244b3c}
