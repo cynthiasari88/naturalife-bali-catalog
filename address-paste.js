@@ -69,7 +69,14 @@
       .filter(s => s && !/^(indonesia|id)$/i.test(s));
   }
 
+  /** Google Maps shortens area names ("Kec. Kuta Sel.", "Denpasar Bar.") — write them out so they match our area list. */
+  function expandAbbrev(text) {
+    return String(text || "")
+      .replace(/\bSel\.(?=[\s,]|$)/g, "Selatan").replace(/\b(Utr|Ut)\.(?=[\s,]|$)/g, "Utara")
+      .replace(/\bBar\.(?=[\s,]|$)/g, "Barat").replace(/\bTim\.(?=[\s,]|$)/g, "Timur").replace(/\b(Tgh|Teng)\.(?=[\s,]|$)/g, "Tengah");
+  }
   async function detect(text) {
+    text = expandAbbrev(text);
     const segs = splitSegments(text);
     if (!segs.length) return null;
     const postal = ((String(text).match(/\b\d{5}\b/g) || []).pop()) || "";
@@ -100,12 +107,15 @@
     if (!best) return { segs, postal, province: provHits.length ? provHits[0].code : "" };
 
     // 2. street = leading segments before the first one that names the area
-    const areaNames = [best.village, best.district, best.regency && base(best.regency), best.provinceName].filter(Boolean).map(n => canon(n).trim());
+    const pv = provinces.find(([c]) => c === best.province);
+    const areaNames = [best.village, best.district, best.regency && base(best.regency), pv && pv[1], ...(ALIASES[best.province] || [])].filter(Boolean).map(n => canon(n).trim());
+    // Keep every part that is not an area name (Google sometimes puts the village before the street:
+    // "Chill ZONE, Jimbaran, Jl. Blong Keker, …, Kec. Kuta Sel."), and drop repeats.
     const streetSegs = [];
     for (const s of segs) {
       const cs = canon(s).trim().replace(/^(kecamatan|kec|kelurahan|kel|desa|kabupaten|kab|kota|regency|city)\s+/, "").replace(/\s+(regency|city)$/, "");
-      if (/^\d{5}$/.test(s) || areaNames.some(n => cs === n || cs.replace(/ \d{5}$/, "") === n || n && cs.startsWith(n + " ") && /\d{5}$/.test(cs))) break;
-      streetSegs.push(s);
+      if (/^\d{5}$/.test(s) || /^(indonesia|id)$/.test(cs) || areaNames.some(n => cs === n || cs.replace(/ \d{5}$/, "") === n || n && cs.startsWith(n + " ") && /\d{5}$/.test(cs))) continue;
+      if (!streetSegs.some(x => canon(x).trim() === canon(s).trim())) streetSegs.push(s);
     }
     return { ...best, street: streetSegs.join(", "), postal };
   }
@@ -171,7 +181,9 @@
     if (m && !out.text) out.text = decodeURIComponent(m[1].replace(/\+/g, " "));
     return out.text || out.coords ? out : null;
   }
-  /* Short links (maps.app.goo.gl …) can only be opened by our server. To make that fast:
+  /* Requests to our server are sent as "simple" requests (no extra headers), so the browser does not first send a
+     separate permission check (CORS preflight) — on a phone that alone could add a second or more.
+     Short links (maps.app.goo.gl …) can only be opened by our server. To make that fast:
      1) the server is woken up as soon as the paste box is on screen (a sleeping server needs a few seconds to start),
      2) if the first try has no answer after 2.5 s a second try is sent, and the first good answer wins (max 7 s),
      3) links that were opened before are remembered on this device. */
@@ -195,10 +207,10 @@
     preconnect();
     if (Date.now() - warmedAt < 120000) return;
     warmedAt = Date.now();
-    timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: "" }) }, 10000).catch(() => {});
+    timed(ENDPOINT, { method: "POST", body: JSON.stringify({ action: "map_link", url: "" }) }, 10000).catch(() => {});
   }
   function askServer(u, ms) {
-    return timed(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ action: "map_link", url: u }) }, ms)
+    return timed(ENDPOINT, { method: "POST", body: JSON.stringify({ action: "map_link", url: u }) }, ms)
       .then(async r => {
         const b = await r.json().catch(() => ({}));
         dbg.server = (b.v || "old server") + " " + (b.ms != null ? b.ms + "ms" : "");
@@ -215,6 +227,22 @@
           .catch(e => { if (--left === 0 && !done) reject(e); });
       }, delay));
     });
+  }
+  async function pinLater(url, id, link) {
+    try {
+      const t = Date.now();
+      const r = await timed(ENDPOINT, { method: "POST", body: JSON.stringify({ action: "map_coords", url }) }, 8000);
+      const b = await r.json().catch(() => ({}));
+      dbg.coords = ((Date.now() - t) / 1000).toFixed(1) + "s" + (b.ok ? "" : " none");
+      if (!b.ok || !isFinite(b.lat) || !isFinite(b.lng) || id !== run) return;
+      const co = { lat: Number(b.lat), lng: Number(b.lng) };
+      if (window.NLShipping && window.NLShipping.setPin) window.NLShipping.setPin(co);
+      try { // remember the link with its pin
+        const k = LINK_CACHE + link, hit = JSON.parse(localStorage.getItem(k) || "null");
+        if (hit && hit.url && !/@-?\d/.test(hit.url)) { hit.url = hit.url.replace(/(\/maps\/place\/[^/]+)/, "$1/@" + co.lat + "," + co.lng + ",17z"); localStorage.setItem(k, JSON.stringify(hit)); }
+      } catch (e) {}
+      if (status.querySelector(".addr-found")) show("found", c("pinSet"));
+    } catch (e) { dbg.coords = "failed"; }
   }
   async function expandLink(u) {
     if (!/^(https?:\/\/)(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.apple)\//i.test(u)) return { url: u };
@@ -338,7 +366,7 @@
     show("reading");
     dbg = { t0: Date.now() };
     setTimeout(() => { if (id === run && status.querySelector(".addr-reading")) { run++; lastText = ""; show("warn", c("slow")); setCollapsed(false); } }, 12000);
-    let coords = null, pinNote = "", street = null;
+    let coords = null, pinNote = "", street = null, placeUrl = "";
     try {
       const link = (text.match(/https?:\/\/\S+/) || [])[0];
       let addressText = text.replace(/https?:\/\/\S+/g, " ").trim();
@@ -346,7 +374,7 @@
         show("reading", c("opening"));
         let parsed = null;
         let place = null;
-        try { const ex = await expandLink(link); parsed = parseMapUrl(ex.url); place = ex.place || null; } catch (e) { parsed = null; dbg.err = String(e && e.name || e); }
+        try { const ex = await expandLink(link); parsed = parseMapUrl(ex.url); place = ex.place || null; placeUrl = ex.url; } catch (e) { parsed = null; dbg.err = String(e && e.name || e); }
         dbg.link = ((Date.now() - dbg.t0) / 1000).toFixed(1) + "s";
         if (parsed && place && place.text) parsed.place = place;
         if (id !== run) return;
@@ -368,6 +396,9 @@
       const got = await window.NLAddress.setRegion({ province: d.province, regency: d.regency, district: d.district, village: d.village, postal: d.postal, street: d.street || street || "" });
       if (id !== run) return;
       if (coords && d.province === "51" && window.NLShipping && window.NLShipping.setPin) { window.NLShipping.setPin(coords); pinNote = c("pinSet"); }
+      // Link from the Google Maps phone app without coordinates: the area is already filled in from the address;
+      // the pin (for GoSend / Grab prices) is looked up in the background and added when it arrives.
+      if (!coords && placeUrl && d.province === "51" && /\/maps\/place\//.test(placeUrl)) pinLater(placeUrl, id, link);
       if (got.district) { show("found", pinNote); setCollapsed(true); }
       else { show("warn", c("partial")); setCollapsed(false); }
       const unit = form.elements.unit;

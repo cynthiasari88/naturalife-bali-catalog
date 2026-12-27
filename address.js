@@ -297,8 +297,9 @@
           if (r.village && pick(f("village"), r.village)) { got.village = true; onVillage(); }
         }
       }
-      if (r.postal && /^\d{5}$/.test(r.postal) && !got.village) {
-        const { dis } = sel(); // only keep a pasted postal code that belongs to the district
+      if (r.postal && /^\d{5}$/.test(r.postal)) {
+        // keep a pasted postal code that belongs to the district (Google's code wins over our village list, e.g. Jimbaran 80361)
+        const { dis } = sel();
         if (!dis || dis[1].some(v => v[1] === r.postal)) setPostal(r.postal, false);
       }
       if (r.street != null) f("street").value = r.street;
