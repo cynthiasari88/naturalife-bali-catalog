@@ -35,7 +35,7 @@
   const BALI_CENTERS = { "Kabupaten Jembrana": [-8.3573, 114.6369], "Kabupaten Tabanan": [-8.5395, 115.131], "Kabupaten Badung": [-8.6019, 115.1791], "Kabupaten Gianyar": [-8.5409, 115.3241], "Kabupaten Klungkung": [-8.5344, 115.403], "Kabupaten Bangli": [-8.4618, 115.3525], "Kabupaten Karangasem": [-8.4388, 115.6122], "Kabupaten Buleleng": [-8.1252, 115.0928], "Kota Denpasar": [-8.6545, 115.2165] };
   const PIN_KEY = "nl-pin-v1";
   let state = { key: "", postal: "", status: "idle", services: [], selected: "", reason: "", instant: false, coords: null, pinDistrict: "" };
-  try { const saved = JSON.parse(localStorage.getItem(PIN_KEY) || "null"); if (saved && saved.lat && saved.lng) { state.coords = { lat: saved.lat, lng: saved.lng }; state.pinDistrict = saved.district || ""; } } catch (e) { /* ignore */ }
+  try { const saved = JSON.parse(localStorage.getItem(PIN_KEY) || "null"); if (saved && saved.lat && saved.lng && saved.lat > -8.95 && saved.lat < -8.0 && saved.lng > 114.4 && saved.lng < 115.75) { /* only pins in Bali: an old wrong pin is dropped */ state.coords = { lat: saved.lat, lng: saved.lng }; state.pinDistrict = saved.district || ""; } } catch (e) { /* ignore */ }
   let mapCtl = null;
   const region = () => (window.NLAddress && window.NLAddress.region ? window.NLAddress.region() : {});
   const isBali = () => /^bali$/i.test(region().province || "");
@@ -230,6 +230,7 @@
   }
   let pinTimer = 0;
   function setPin(coords) {
+    if (!(coords.lat > -8.95 && coords.lat < -8.0 && coords.lng > 114.4 && coords.lng < 115.75)) return; // GoSend / Grab only in Bali
     state.coords = coords;
     state.pinDistrict = region().district || "";
     try { localStorage.setItem(PIN_KEY, JSON.stringify({ ...coords, district: state.pinDistrict })); } catch (e) { /* ignore */ }

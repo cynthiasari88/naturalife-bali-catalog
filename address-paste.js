@@ -14,13 +14,13 @@
   const COPY = {
     en: { title: "Paste your address", ph: "Paste the address or the share link from Google Maps / Apple Maps", hint: "We fill in the area, street and postal code for you.",
       reading: "Reading your address…", opening: "Opening your map link…", finding: "Finding the area of your pin…", slow: "This is taking too long — please choose the area below, or paste the address text instead of the link.", found: "Area found", edit: "Change area", manual: "Choose the area yourself", notFound: "We couldn't recognise the area — please choose it below.",
-      partial: "Please check the district below.", linkFail: "We couldn't open that link. In Google Maps, tap the address → Copy address, and paste it here — or choose the area below.", pinSet: "delivery pin set from your map link" },
+      partial: "Please check the district below.", linkFail: "We couldn't open that link. In Google Maps, tap the address → Copy address, and paste it here — or choose the area below.", pinApprox: "delivery pin placed near your street — please check it on the map below", pinSet: "delivery pin set from your map link" },
     id: { title: "Tempel alamat Anda", ph: "Tempel alamat atau link bagikan dari Google Maps / Apple Maps", hint: "Kami isi otomatis wilayah, jalan dan kode posnya.",
       reading: "Membaca alamat Anda…", opening: "Membuka link peta Anda…", finding: "Mencari wilayah titik lokasi Anda…", slow: "Terlalu lama — silakan pilih wilayah di bawah, atau tempel teks alamatnya.", found: "Wilayah ditemukan", edit: "Ubah wilayah", manual: "Pilih wilayah sendiri", notFound: "Wilayah belum dikenali — silakan pilih di bawah.",
-      partial: "Mohon cek kecamatan di bawah.", linkFail: "Link tidak bisa dibuka. Di Google Maps, ketuk alamatnya → Salin alamat, lalu tempel di sini — atau pilih wilayah di bawah.", pinSet: "titik lokasi diambil dari link peta Anda" },
+      partial: "Mohon cek kecamatan di bawah.", linkFail: "Link tidak bisa dibuka. Di Google Maps, ketuk alamatnya → Salin alamat, lalu tempel di sini — atau pilih wilayah di bawah.", pinApprox: "titik antar diletakkan di dekat jalan Anda — mohon cek di peta di bawah", pinSet: "titik lokasi diambil dari link peta Anda" },
     ru: { title: "Вставьте адрес", ph: "Вставьте адрес или ссылку из Google Maps / Apple Maps", hint: "Мы сами заполним район, улицу и индекс.",
       reading: "Читаем адрес…", opening: "Открываем ссылку…", finding: "Ищем район по точке…", slow: "Слишком долго — выберите район ниже или вставьте текст адреса.", found: "Район найден", edit: "Изменить район", manual: "Выбрать район вручную", notFound: "Не удалось распознать район — выберите его ниже.",
-      partial: "Проверьте район ниже.", linkFail: "Не удалось открыть ссылку — вставьте текст адреса или выберите район ниже.", pinSet: "точка доставки взята из ссылки" }
+      partial: "Проверьте район ниже.", linkFail: "Не удалось открыть ссылку — вставьте текст адреса или выберите район ниже.", pinApprox: "точка доставки поставлена рядом с вашей улицей — проверьте её на карте ниже", pinSet: "точка доставки взята из ссылки" }
   };
   const langSel = document.getElementById("language");
   const lang = () => (langSel && COPY[langSel.value] ? langSel.value : "en");
@@ -228,20 +228,51 @@
       }, delay));
     });
   }
-  async function pinLater(url, id, link) {
+  /* ---------- pin for links without coordinates ---------- */
+  const BALI = co => co && co.lat > -8.95 && co.lat < -8.0 && co.lng > 114.4 && co.lng < 115.75;
+  const km = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * 6371; };
+  async function photon(q) {
+    const r = await timed("https://photon.komoot.io/api/?limit=5&lat=-8.6&lon=115.2&q=" + encodeURIComponent(q), {}, 4000);
+    const j = await r.json();
+    return (j.features || []).map(f => ({ lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], p: f.properties || {} })).filter(BALI);
+  }
+  /** Centre of the detected village / district, to check that a pin is plausible. */
+  async function areaCenter(d) {
+    const list = await photon([d.village, d.district, base(d.regency || ""), "Bali"].filter(Boolean).join(", ")).catch(() => []);
+    return list[0] || null;
+  }
+  /** A pin near the customer's street, from the address words (OpenStreetMap). */
+  async function streetPin(d, ref) {
+    const parts = String(d.street || "").split(/\s*,\s*/).filter(Boolean);
+    // "gang pande Jl. Puri Gading" → "Jl. Puri Gading" (streets are mapped better than small lanes)
+    const streets = parts.map(x => (x.match(/\b(jl|jln|jalan)\b\.?\s+.+/i) || x.match(/\b(gg|gang)\b\.?\s+.+/i) || [])[0]).filter(Boolean);
+    const area = [d.village, d.district].filter(Boolean).join(", ");
+    const tries = [...streets.map(x => x + ", " + area), ...parts.slice(0, 1).map(x => x + ", " + area)];
+    for (const q of tries) {
+      const hit = (await photon(q).catch(() => [])).find(x => !ref || km(x, ref) < 8);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  async function pinLater(url, id, link, d) {
+    const t = Date.now();
     try {
-      const t = Date.now();
-      const r = await timed(ENDPOINT, { method: "POST", body: JSON.stringify({ action: "map_coords", url }) }, 8000);
-      const b = await r.json().catch(() => ({}));
-      dbg.coords = ((Date.now() - t) / 1000).toFixed(1) + "s" + (b.ok ? "" : " none");
-      if (!b.ok || !isFinite(b.lat) || !isFinite(b.lng) || id !== run) return;
-      const co = { lat: Number(b.lat), lng: Number(b.lng) };
+      const [srv, ref] = await Promise.all([
+        timed(ENDPOINT, { method: "POST", body: JSON.stringify({ action: "map_coords", url }) }, 8000).then(r => r.json()).catch(() => ({})),
+        areaCenter(d)
+      ]);
+      let co = srv && srv.ok && isFinite(srv.lat) ? { lat: Number(srv.lat), lng: Number(srv.lng) } : null, approx = false;
+      // The server sees Google from its own city: only trust its pin when it is in Bali and near the address.
+      if (co && (!BALI(co) || (ref && km(co, ref) > 25))) { dbg.coordsRejected = co.lat.toFixed(3) + "," + co.lng.toFixed(3); co = null; }
+      if (!co) { co = (await streetPin(d, ref)) || (ref && d.village ? { lat: ref.lat, lng: ref.lng } : null); approx = !!co; }
+      dbg.coords = ((Date.now() - t) / 1000).toFixed(1) + "s" + (co ? (approx ? " near street" : "") : " none");
+      if (!co || id !== run) return;
       if (window.NLShipping && window.NLShipping.setPin) window.NLShipping.setPin(co);
-      try { // remember the link with its pin
+      if (!approx) try { // remember the link with its pin
         const k = LINK_CACHE + link, hit = JSON.parse(localStorage.getItem(k) || "null");
         if (hit && hit.url && !/@-?\d/.test(hit.url)) { hit.url = hit.url.replace(/(\/maps\/place\/[^/]+)/, "$1/@" + co.lat + "," + co.lng + ",17z"); localStorage.setItem(k, JSON.stringify(hit)); }
       } catch (e) {}
-      if (status.querySelector(".addr-found")) show("found", c("pinSet"));
+      if (status.querySelector(".addr-found")) show("found", c(approx ? "pinApprox" : "pinSet"));
     } catch (e) { dbg.coords = "failed"; }
   }
   async function expandLink(u) {
@@ -359,9 +390,11 @@
   }
 
   async function handle(text) {
-    const id = ++run;
     text = String(text || "").trim();
+    // Same text again (a paste fires both "paste" and "input"): keep the lookup that is already running.
+    // (Counting it as a new run used to cancel the first lookup when the server took longer than 0.7 s — on phones it then never finished.)
     if (!text || text === lastText) return;
+    const id = ++run;
     lastText = text;
     show("reading");
     dbg = { t0: Date.now() };
@@ -398,7 +431,7 @@
       if (coords && d.province === "51" && window.NLShipping && window.NLShipping.setPin) { window.NLShipping.setPin(coords); pinNote = c("pinSet"); }
       // Link from the Google Maps phone app without coordinates: the area is already filled in from the address;
       // the pin (for GoSend / Grab prices) is looked up in the background and added when it arrives.
-      if (!coords && placeUrl && d.province === "51" && /\/maps\/place\//.test(placeUrl)) pinLater(placeUrl, id, link);
+      if (!coords && placeUrl && d.province === "51" && /\/maps\/place\//.test(placeUrl)) pinLater(placeUrl, id, link, d);
       if (got.district) { show("found", pinNote); setCollapsed(true); }
       else { show("warn", c("partial")); setCollapsed(false); }
       const unit = form.elements.unit;
