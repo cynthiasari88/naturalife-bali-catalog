@@ -13,17 +13,17 @@
       rejected: "Your B2B application was not approved. Message us on WhatsApp if you have questions.", per: "/ pack", from: "{n}+ packs: {p}", tiersTitle: "B2B bulk prices (per pack)",
       packWord: "packs", next: "Buy {n} more for {p} each", nextKg: "Add {n} more packs ({kg} kg) for {p}/kg", tiersTitleKg: "B2B bulk prices (per kg)", packIs: "1 pack = {kg} kg", apply: "Apply for B2B prices", applyTitle: "Apply for B2B / corporate prices",
       applyIntro: "For cafés, restaurants, hotels, shops and other businesses. Once approved, you'll see bulk prices per pack.", send: "Send application", sent: "Application sent ✓ We'll let you know when it's approved.",
-      company: "Company / business name", type: "Type of business", types: ["Cafe / restaurant", "Bakery", "Hotel / villa", "Shop / reseller", "Catering", "Other"], close: "Close", menuPending: "B2B: waiting for approval", menuOn: "B2B prices on · {c}", noPromo: "B2B price (promos don't apply)" },
+      company: "Company / business name", type: "Type of business", types: ["Cafe / restaurant", "Bakery", "Hotel / villa", "Shop / reseller", "Catering", "Other"], close: "Close", menuPending: "B2B: waiting for approval", menuOn: "B2B prices on · {c}", noPromo: "bulk prices on products marked B2B (no promo on those) · other products at the normal shop price, promos included" },
     id: { b2b: "B2B", banner: "Harga B2B untuk {c}", pending: "Pengajuan B2B Anda sedang menunggu persetujuan — harga B2B tampil setelah disetujui.",
       rejected: "Pengajuan B2B Anda belum disetujui. Hubungi kami di WhatsApp jika ada pertanyaan.", per: "/ pack", from: "{n}+ pack: {p}", tiersTitle: "Harga grosir B2B (per pack)",
       packWord: "pack", next: "Tambah {n} lagi untuk {p}/pack", nextKg: "Tambah {n} pack lagi ({kg} kg) untuk {p}/kg", tiersTitleKg: "Harga grosir B2B (per kg)", packIs: "1 pack = {kg} kg", apply: "Ajukan harga B2B", applyTitle: "Ajukan harga B2B / korporat",
       applyIntro: "Untuk kafe, restoran, hotel, toko dan usaha lainnya. Setelah disetujui, Anda melihat harga grosir per pack.", send: "Kirim pengajuan", sent: "Pengajuan terkirim ✓ Kami kabari setelah disetujui.",
-      company: "Nama perusahaan / usaha", type: "Jenis usaha", types: ["Kafe / restoran", "Bakery", "Hotel / villa", "Toko / reseller", "Katering", "Lainnya"], close: "Tutup", menuPending: "B2B: menunggu persetujuan", menuOn: "Harga B2B aktif · {c}", noPromo: "Harga B2B (promo tidak berlaku)" },
+      company: "Nama perusahaan / usaha", type: "Jenis usaha", types: ["Kafe / restoran", "Bakery", "Hotel / villa", "Toko / reseller", "Katering", "Lainnya"], close: "Tutup", menuPending: "B2B: menunggu persetujuan", menuOn: "Harga B2B aktif · {c}", noPromo: "harga grosir untuk produk bertanda B2B (tanpa promo) · produk lain dengan harga toko biasa, termasuk promo" },
     ru: { b2b: "B2B", banner: "Цены B2B для {c}", pending: "Заявка B2B ждёт одобрения — цены B2B появятся после одобрения.",
       rejected: "Заявка B2B не одобрена. Напишите нам в WhatsApp, если есть вопросы.", per: "/ уп.", from: "от {n} уп.: {p}", tiersTitle: "Оптовые цены B2B (за упаковку)",
       packWord: "уп.", next: "Ещё {n} — и по {p}", nextKg: "Ещё {n} уп. ({kg} кг) — и по {p}/кг", tiersTitleKg: "Оптовые цены B2B (за кг)", packIs: "1 уп. = {kg} кг", apply: "Подать заявку B2B", applyTitle: "Заявка на цены B2B",
       applyIntro: "Для кафе, ресторанов, отелей, магазинов и других компаний. После одобрения вы увидите оптовые цены.", send: "Отправить заявку", sent: "Заявка отправлена ✓ Сообщим, когда одобрим.",
-      company: "Название компании", type: "Тип бизнеса", types: ["Кафе / ресторан", "Пекарня", "Отель / вилла", "Магазин / реселлер", "Кейтеринг", "Другое"], close: "Закрыть", menuPending: "B2B: ожидает одобрения", menuOn: "Цены B2B · {c}", noPromo: "Цена B2B (акции не действуют)" }
+      company: "Название компании", type: "Тип бизнеса", types: ["Кафе / ресторан", "Пекарня", "Отель / вилла", "Магазин / реселлер", "Кейтеринг", "Другое"], close: "Закрыть", menuPending: "B2B: ожидает одобрения", menuOn: "Цены B2B · {c}", noPromo: "оптовые цены на товары с пометкой B2B (без акций) · остальные товары по обычной цене, включая акции" }
   };
   const langSel = document.getElementById("language");
   const L = () => (langSel && COPY[langSel.value] ? langSel.value : "en");
@@ -55,7 +55,7 @@
     if (!active()) return Number(p.price) || 0;
     const e = entryOf(p), q = Math.max(1, qty || 1);
     const tp = !e ? null : isKg(e) ? (v => (v == null ? null : Math.round(v * e.pack_kg)))(tierPrice(e.tiers, Math.round(q * e.pack_kg * 1000) / 1000)) : tierPrice(e.tiers, q);
-    return tp != null ? tp : Number(p.original_price ?? p.price) || 0;
+    return tp != null ? tp : Number(p.price) || 0; // no B2B price for this product → normal shop price (promo included)
   }
   /** "Add 3 more packs (1,5 kg) for Rp 45.000/kg" — the next cheaper tier. */
   function nextTier(p, qty) {
@@ -80,6 +80,8 @@
       return "<li><span>" + esc(range) + "</span><b>" + esc(rp(x.price)) + (kg ? " / kg" : "") + (kg ? '<small> · ' + esc(rp(Math.round(x.price * e.pack_kg))) + " / pack</small>" : "") + "</b></li>";
     }).join("") + "</ul>" + (kg ? '<p class="b2b-pack">' + esc(tx("packIs", { kg: num(e.pack_kg) })) + "</p>" : "") + "</div>";
   }
+  /** This product has B2B bulk prices (otherwise B2B accounts see the normal shop price, promo included). */
+  function has(p) { return active() && sorted(entryOf(p)).length > 0; }
   /** Card price for B2B: first-tier price + the best price (per pack or per kg). */
   function cardPrice(p) {
     const e = entryOf(p), t = sorted(e);
@@ -171,6 +173,6 @@
   if (langSel) langSel.addEventListener("change", () => { paintBanner(); paintMenu(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.status === "pending") refresh(true); }); // approved while away
 
-  window.NLB2B = { active, unit, nextTier, tiersTable, cardPrice, status: () => st.status, company: () => st.company, refresh, tierPrice };
+  window.NLB2B = { active, has, unit, nextTier, tiersTable, cardPrice, status: () => st.status, company: () => st.company, refresh, tierPrice };
   if (token()) { set(st, true); refresh(false); }
 })();

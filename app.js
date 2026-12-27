@@ -84,8 +84,9 @@ function renderProducts() {
   grid.innerHTML = list.map(p => {
     const out = Number(p.stock_quantity) <= 0;
     const visual = p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy">' : esc(p.name.slice(0, 2).toUpperCase());
-    const b2b = !!(window.NLB2B && window.NLB2B.active());
-    const promo = !b2b && p.promo && p.original_price > p.price ? p.promo : null; // promos never apply to B2B
+    // B2B accounts: bulk prices for products that have them (no promo); other products show the normal shop price + promo
+    const b2b = !!(window.NLB2B && window.NLB2B.active() && (!window.NLB2B.has || window.NLB2B.has(p)));
+    const promo = !b2b && p.promo && p.original_price > p.price ? p.promo : null;
     return '<article class="product-card' + (promo ? " has-promo" : "") + '" data-product="' + esc(p.id) + '" tabindex="0" aria-label="' + esc(p.name) + '"><div class="product-visual">' + visual +
       (promo && promo.badge ? '<span class="promo-badge">PROMO</span>' : "") +
       '<span class="detail-hint" aria-hidden="true">' + esc(window.NLDetail ? NLDetail.text("view") : "View details") + "</span>" +

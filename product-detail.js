@@ -42,7 +42,7 @@
     if (!p) return;
     const N = window.NLLabels;
     const pack = N ? N.packSize(p) : p.weight || "";
-    const B = window.NLB2B && window.NLB2B.active() ? window.NLB2B : null;
+    const B = window.NLB2B && window.NLB2B.active() && (!window.NLB2B.has || window.NLB2B.has(p)) ? window.NLB2B : null; // B2B view only for products with B2B prices
     const promo = !B && p.promo && p.original_price > p.price ? p.promo : null; // no promo for B2B
     const stock = Number(p.stock_quantity) || 0, out = stock <= 0, n = inCart(p.id);
     const until = promo && promo.until ? new Date(promo.until + "T12:00:00+08:00").toLocaleDateString(L() === "id" ? "id-ID" : L() === "ru" ? "ru-RU" : "en-GB", { day: "numeric", month: "long" }) : "";
