@@ -139,9 +139,10 @@
     panel.innerHTML = '<h3>🧾 Printable receipt <small>paid ✓</small></h3>' +
       '<div class="receipt-controls"><label>Paper<select data-r-paper><option value="58"' + (paperSel() === 58 ? " selected" : "") + '>58 mm</option><option value="80"' + (paperSel() === 80 ? " selected" : "") + '>80 mm</option></select></label>' +
       '<label>Cashier<input data-r-cashier maxlength="20" value="' + esc(cashier) + '"></label></div>' +
-      '<div class="receipt-actions"><button type="button" class="btn primary" data-r-print>🖨 Print</button><button type="button" class="btn light" data-r-download>⬇ Download image</button>' +
+      '<div class="receipt-actions">' + (onComputer ? '<button type="button" class="btn primary" data-r-direct>🧾 Print to shop printer</button>' : "") + '<button type="button" class="btn ' + (onComputer ? "light" : "primary") + '" data-r-print>🖨 Print…</button><button type="button" class="btn light" data-r-download>⬇ Download image</button>' +
       (canShare ? '<button type="button" class="btn light" data-r-share>📤 Share to printer app</button>' : "") + "</div>" +
-      '<p class="receipt-note">Bluetooth receipt printer on your phone: tap <b>' + (canShare ? "Share to printer app" : "Download image") + '</b> and choose the printer\'s app (for example RawBT on Android, or your printer\'s own app on iPhone). On a computer, use <b>Print</b>.</p>' +
+      '<p class="receipt-note" data-r-status role="status" hidden></p>' +
+      '<p class="receipt-note">Bluetooth receipt printer on your phone: tap <b>' + (canShare ? "Share to printer app" : "Download image") + '</b> and choose the printer\'s app (for example RawBT on Android, or your printer\'s own app on iPhone). On the shop Mac, use <b>Print to shop printer</b>.</p>' +
       '<div class="receipt-preview" data-r-preview><p class="receipt-note">Preparing receipt…</p></div>';
     await build();
   }
@@ -170,6 +171,38 @@
     const go = () => { f.contentWindow.focus(); f.contentWindow.print(); };
     if (img.complete) setTimeout(go, 50); else img.onload = go;
   }
+  /* ---------- shop receipt printer (80 mm), through the print helper on the shop Mac ---------- */
+  const HELPER = "http://127.0.0.1:9123/print";
+  const onComputer = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
+  /** Receipt canvas → 576 dots per line, 1 bit per dot, blank rows at the end removed. */
+  function toRaster(canvas) {
+    const W = PAPER[80].dots, inner = W - 16, h = Math.round(canvas.height * inner / canvas.width);
+    const c = document.createElement("canvas"); c.width = W; c.height = h;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#fff"; g.fillRect(0, 0, W, h);
+    g.imageSmoothingQuality = "high"; g.drawImage(canvas, 8, 0, inner, h);
+    const px = g.getImageData(0, 0, W, h).data, out = new Uint8Array(W / 8 * h);
+    let last = -1;
+    for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < W; x++, p += 4) {
+      if (px[p] * 0.299 + px[p + 1] * 0.587 + px[p + 2] * 0.114 < 150) { out[y * W / 8 + (x >> 3)] |= 128 >> (x & 7); last = y; }
+    }
+    return out.slice(0, (last + 1) * W / 8);
+  }
+  async function printDirect(btn) {
+    if (!current || btn.disabled) return;
+    const status = panel.querySelector("[data-r-status]"), say = t => { status.hidden = false; status.textContent = t; };
+    btn.disabled = true; say("Printing…");
+    try {
+      const cashier = panel.querySelector("[data-r-cashier]").value.trim();
+      const raster = toRaster(await render(receiptData(current.order, current.rows), 80, cashier));
+      let r;
+      try { r = await fetch(HELPER, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: raster }); }
+      catch (e) { say("The print helper can't be reached. Use Chrome on the shop Mac, and if Chrome asks to access this device or local network, choose Allow."); return; }
+      const res = await r.json().catch(() => ({}));
+      say(r.ok ? "Sent to the printer ✓" : res.error || "The receipt could not be printed.");
+    } catch (e) { say("The receipt could not be prepared: " + e.message); }
+    finally { setTimeout(() => { btn.disabled = false; }, 3000); } // no accidental second copy
+  }
   function download() {
     if (!current || !current.url) return;
     const a = document.createElement("a"); a.href = current.url; a.download = current.name; document.body.appendChild(a); a.click(); a.remove();
@@ -180,6 +213,7 @@
     try { await navigator.share({ files: [file], title: current.name }); } catch (e) { if (e && e.name !== "AbortError") download(); }
   }
   panel.addEventListener("click", e => {
+    const direct = e.target.closest("[data-r-direct]"); if (direct) printDirect(direct);
     if (e.target.closest("[data-r-print]")) print();
     if (e.target.closest("[data-r-download]")) download();
     if (e.target.closest("[data-r-share]")) share();
