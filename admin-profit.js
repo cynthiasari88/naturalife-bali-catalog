@@ -14,6 +14,7 @@
   const MEMBER = 0.15, SHIP = 2000, MEMBER_BASKET = 500000;
   const MATCH = 0.95, MATCH_MEMBER = 0.10; // keep 95% of the marketplace profit, up to the 10% member discount
   const FEW_ORDERS = 5;
+  const FIRST_DAY = "2026-09-01"; // before this the ledger only has one total per product per month, not real orders
   const RECENT_DAYS = 90, RECENT_MIN_ORDERS = 5;
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const rp = n => (n < 0 ? "−" : "") + "Rp " + Math.abs(Math.round(Number(n) || 0)).toLocaleString("id-ID");
@@ -69,13 +70,13 @@
   /* ---------- marketplace results ---------- */
   const median = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   /** { itemId: { all, Shopee, Tokped } } — each { net: usual payout per pack, orders, packs, recent }.
-      Orders with several products are split by list price. Orders without a payout are left out. */
+      Orders with several products are split by list price. Orders without a payout, and the monthly totals from before FIRST_DAY, are left out. */
   function marketStats(orders, lines, ledger, now) {
     const item = Object.fromEntries(ledger.map(i => [String(i.id), i])), byOrder = {}, seen = {};
     lines.forEach(l => (byOrder[l.order_id] = byOrder[l.order_id] || []).push(l));
     orders.forEach(o => {
       const ls = byOrder[o.id] || [], paid = Number(o.received) || 0;
-      if (!CHANNELS[o.channel] || paid <= 0 || !ls.length || ls.some(l => !item[l.item_id] || !(Number(l.qty) > 0))) return;
+      if (!CHANNELS[o.channel] || !(o.date >= FIRST_DAY) || paid <= 0 || !ls.length || ls.some(l => !item[l.item_id] || !(Number(l.qty) > 0))) return;
       const list = ls.reduce((s, l) => s + Number(item[l.item_id].price) * Number(l.qty), 0);
       if (!list) return;
       ls.forEach(l => (seen[l.item_id] = seen[l.item_id] || []).push({ ch: o.channel, date: o.date, qty: Number(l.qty), net: paid * Number(item[l.item_id].price) / list }));
@@ -143,8 +144,8 @@
   const tile = (title, big, small, tone) => '<div class="pf-tile' + (tone ? " " + tone : "") + '"><span>' + title + "</span><b>" + big + "</b><small>" + small + "</small></div>";
   const gain = n => (n < 0 ? "Loss " : "Profit ") + rp(Math.abs(n));
   const orders = s => s.orders + (s.orders === 1 ? " order" : " orders");
-  const marketTile = (name, s, cost) => !s ? tile(name, "—", "no sales in the ledger yet")
-    : tile(name, gain(s.net - cost), "you receive " + rp(s.net) + " / pack · " + orders(s) + (s.recent ? ", last " + RECENT_DAYS + " days" : ""), s.net < cost ? "loss" : "");
+  const marketTile = (name, s, cost) => !s ? tile(name, "—", "no sales since Sep 2026")
+    : tile(name, gain(s.net - cost), "you receive " + rp(s.net) + " / pack · " + orders(s) + (s.recent ? ", last " + RECENT_DAYS + " days" : " since Sep 2026"), s.net < cost ? "loss" : "");
   const current = () => { const s = stats[B.linkedId()] || {}; return { s, lim: limits(Number(field("price").value) || 0, B.cost(), B.margin(), s.all && s.all.net) }; };
   function paint() {
     const retail = Number(field("price").value) || 0, cost = B.cost(), sell = sellingPrice(), m = B.margin();
