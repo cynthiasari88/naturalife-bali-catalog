@@ -1,0 +1,1 @@
+LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scratch-workspaces/65d16d0d-3e5f-4ddf-9c16-b8d4da3512f6/b3a125ba-c383-4a23-b829-a2bb20bcd5b9/scratch-2026-12-27-dba968/upload-website/admin-profit.js"
