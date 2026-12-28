@@ -1,4 +1,5 @@
 /* Naturalife Bali admin — "B2B bulk prices" in the product editor (Products → Edit / Add product).
+LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scratch-workspaces/65d16d0d-3e5f-4ddf-9c16-b8d4da3512f6/b3a125ba-c383-4a23-b829-a2bb20bcd5b9/scratch-2026-12-27-dba968/upload-website/admin-b2b.js"
    • At least 3 price tiers per product: from N packs → price per pack (the last tier has no upper limit).
    • Supplier cost per pack is read from the Naturalife × Foodtech ledger (ITEMS page: "Harga Foodtech" or
      "Harga Beli" for own-supplier items). Pick the matching ledger item, or type the cost by hand.
