@@ -1,4 +1,5 @@
 /* Naturalife Bali admin — Products view (uses admin.css tokens) */
+LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scratch-workspaces/65d16d0d-3e5f-4ddf-9c16-b8d4da3512f6/b3a125ba-c383-4a23-b829-a2bb20bcd5b9/scratch-2026-12-27-dba968/upload-website/products-admin.css"
 .pc-panel{padding:28px 30px 30px}
 .pc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
 .pc-head h2{font:600 26px "Playfair Display",Georgia,serif;color:var(--green);margin:0 0 6px}
