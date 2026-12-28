@@ -1,5 +1,4 @@
 /* Naturalife Bali admin — "Diet labels" in the product editor (Products → Edit / Add product).
-LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scratch-workspaces/65d16d0d-3e5f-4ddf-9c16-b8d4da3512f6/b3a125ba-c383-4a23-b829-a2bb20bcd5b9/scratch-2026-12-27-dba968/upload-website/admin-labels.js"
    Pre-ticks the suggestion (or the saved choice); saves to store_homepage_pages slug "product-labels". */
 (() => {
   "use strict";
@@ -65,8 +64,9 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
     out.innerHTML = r ? "Selling price: <s>" + rp(price) + "</s> <b>" + rp(r.price) + "</b> (" + r.label + ")" + (pv.until ? " · until " + pv.until : "")
       : (pv.until && new Date(pv.until + "T23:59:59+08:00") < new Date() ? "This end date has passed — the promo is not active." : (pv.type === "amount" ? "The promo price must be lower than the normal price (" + rp(price) + ")." : "Promo would not lower the price."));
   }
-  promo.addEventListener("input", paintPromo);
-  promo.addEventListener("change", paintPromo);
+  const paintAll = () => { paintPromo(); if (window.NLProfit) window.NLProfit.paint(); };
+  promo.addEventListener("input", paintAll);
+  promo.addEventListener("change", paintAll);
   if (form.elements.price) form.elements.price.addEventListener("input", paintPromo);
   function estimate() {
     const w = String((form.elements.weight && form.elements.weight.value) || form.elements.name.value || "").replace(",", ".");
@@ -97,7 +97,7 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
     const pr = p.id ? L.promos()[String(p.id)] : null;
     pf("promo_type").value = pr ? pr.type : ""; pf("promo_value").value = pr ? pr.value : ""; pf("promo_until").value = pr && pr.until ? pr.until : "";
     pf("promo_badge").checked = pr ? pr.badge !== false : true;
-    paintPromo();
+    paintAll();
     paintEstimate();
     paint();
   }
@@ -136,6 +136,6 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
     L.setSaved(map); L.setShipGrams(grams); L.setPromos(promos); if (L.setInstantOnly) L.setInstantOnly(io);
   }
   // Labels / weight / promo, then the B2B prices (admin-b2b.js).
-  window.NLAdminLabels = { save: async (id, p) => { await save(id, p); if (window.NLAdminB2B) await window.NLAdminB2B.save(id); } };
+  window.NLAdminLabels = { save: async (id, p) => { await save(id, p); if (window.NLAdminB2B) await window.NLAdminB2B.save(id); if (window.NLProfit) await window.NLProfit.save(id); } };
   L.load().then(() => { if (typeof window.renderProducts === "function" && typeof productRows !== "undefined" && productRows.length) window.renderProducts(); });
 })();

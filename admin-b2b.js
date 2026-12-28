@@ -1,5 +1,4 @@
 /* Naturalife Bali admin — "B2B bulk prices" in the product editor (Products → Edit / Add product).
-LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scratch-workspaces/65d16d0d-3e5f-4ddf-9c16-b8d4da3512f6/b3a125ba-c383-4a23-b829-a2bb20bcd5b9/scratch-2026-12-27-dba968/upload-website/admin-b2b.js"
    • At least 3 price tiers per product: from N packs → price per pack (the last tier has no upper limit).
    • Supplier cost per pack is read from the Naturalife × Foodtech ledger (ITEMS page: "Harga Foodtech" or
      "Harga Beli" for own-supplier items). Pick the matching ledger item, or type the cost by hand.
@@ -60,6 +59,7 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
     return Math.round((/^(kg|l|lt|ltr|liter|litre)$/.test(u) ? n : n / 1000) * 1000) / 1000;
   }
   const sel = box.querySelector("[data-ledger]"), costIn = box.querySelector("[data-cost]"), marginIn = box.querySelector("[data-margin]"), tiersEl = box.querySelector("[data-tiers]"), msg = box.querySelector("[data-b2b-msg]");
+  const costWrap = box.querySelector(".b2b-cost"), costNote = box.querySelector("[data-cost-note]"); // moved to the profit panel by admin-profit.js
 
   function tierRow(t) {
     return '<div class="b2b-tier"><input type="number" min="' + (kgMode() ? "0.1" : "1") + '" step="' + (kgMode() ? "0.1" : "1") + '" data-min value="' + esc(t.min || "") + '" aria-label="From">' +
@@ -92,7 +92,7 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
     box.querySelector("[data-h-from]").textContent = kgMode() ? "From (kg)" : "From (packs)";
     box.querySelector("[data-h-price]").textContent = kgMode() ? "Price per kg (Rp)" : "Price per pack (Rp)";
     rows().forEach(r => { const i = r.querySelector("[data-min]"); i.step = kgMode() ? "0.1" : "1"; i.min = kgMode() ? "0.1" : "1"; });
-    box.querySelector("[data-cost-note]").innerHTML = c
+    costNote.innerHTML = c
       ? "Cost per pack: <b>" + rp(c) + "</b>" + (kgMode() && packKg() ? " = <b>" + rp(c / packKg()) + " per kg</b>" : kgMode() ? " — enter the pack weight to check per kg" : "") + (Number(costIn.value) > 0 ? " (typed)" : it ? " · ledger: " + esc(it.name) + (it.weight ? " " + esc(it.weight) : "") + (it.own_supplier ? " (own supplier)" : " (Foodtech)") : "")
       : ledger.length ? "Link the ledger item (or type the cost) so every price can be checked for profit." : "Ledger not reachable — type the supplier cost to check profit.";
     const t = readTiers().map((x, i, all) => ({ ...x, i }));
@@ -123,15 +123,18 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
 
   async function open() {
     await load(true);
+    const P = window.NLProfit;
+    if (P) await P.load(true);
     sel.innerHTML = '<option value="">— not linked —</option>' + ledger.map(it => '<option value="' + esc(it.id) + '">' + esc(it.name) + (it.weight ? " · " + esc(it.weight) : "") + " — " + rp(it.foodtech) + "</option>").join("");
-    const id = form.elements.id.value, p = (cfg.products || {})[id] || {};
+    const id = form.elements.id.value, p = (cfg.products || {})[id] || {}, link = (P && P.linkFor(id)) || p;
     marginIn.value = cfg.min_margin ?? 10;
     unitSel.value = p.unit === "kg" ? "kg" : "pack";
     packIn.value = p.pack_kg || weightKg() || "";
-    costIn.value = p.cost || "";
-    sel.value = p.ledger_id || "";
-    if (!p.ledger_id && !p.cost) { const g = guessLedger(form.elements.name.value); if (g) sel.value = g.id; }
+    costIn.value = link.cost || "";
+    sel.value = link.ledger_id || "";
+    if (P ? !P.linkFor(id) : !p.ledger_id && !p.cost) { const f = form.elements, g = P ? P.guess({ name: f.name.value, weight: f.weight.value, price: Number(f.price.value) }, ledger) : guessLedger(f.name.value); if (g) sel.value = g.id; }
     fill(p.tiers);
+    if (P) P.paint();
     msg.textContent = ""; msg.className = "b2b-msg";
   }
   document.addEventListener("click", e => { if (e.target.closest("[data-edit-product], #new-product")) setTimeout(open, 0); });
@@ -192,6 +195,7 @@ LC_CTYPE=UTF-8 pbcopy < "/Users/Cynthia/Library/Application Support/Claude/scrat
     if (c && t.some(x => { const k = check(x.price); return k && !k.ok; })) console.warn("Some B2B tiers are below the minimum profit.");
   }
   const has = id => !!(cfg.products && cfg.products[String(id)] && (cfg.products[String(id)].tiers || []).length);
-  window.NLAdminB2B = { save, has, load };
+  window.NLAdminB2B = { save, has, load, box, costWrap, costNote, paint, cost, margin, ledgerUrl: LEDGER_URL, ledgerKey: LEDGER_KEY,
+    ledger: () => ledger, entry: id => (cfg.products || {})[String(id)], minMargin: () => cfg.min_margin ?? 10, linkedId: () => sel.value, typedCost: () => Number(costIn.value) || 0 };
   load().then(() => { if (typeof window.renderProducts === "function" && typeof productRows !== "undefined" && productRows.length) window.renderProducts(); });
 })();
