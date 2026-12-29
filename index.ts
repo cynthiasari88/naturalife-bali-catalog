@@ -13,7 +13,7 @@ const SOLID_CONTAINER_FACTOR = 1.05; // g / kg products: bag or box (1 kg → 1.
 const PACKING_BASE_GRAMS = 250; // carton box + tape per parcel
 const PACKING_PERCENT = 5; // bubble wrap and filler, grows with the parcel
 const BITESHIP_RATES_URL = "https://api.biteship.com/v1/rates/couriers";
-const VERSION = "admin-1";
+const VERSION = "admin-2";
 /* Member Exclusives (members only, on the products total before shipping). Highest tier first. */
 const MEMBER_TIERS: Array<[number, number]> = [[500000, 15], [200000, 10], [90000, 5]];
 const MEMBER_SHIPPING_DISCOUNT = 2000; // per transaction, never more than the shipping fee
@@ -674,11 +674,20 @@ export async function readMemberToken(secret: string, token: unknown): Promise<M
 /** Only the signed member ticket counts, so this cannot be switched on from the browser. */
 export const isShopAdmin = (m: Member | null): boolean => !!m && m.email.trim().toLowerCase() === SHOP_ADMIN_EMAIL;
 const CUSTOM_COURIERS: Record<string, string> = { jne_regular: "JNE Regular", jne_trucking: "JNE Trucking (JTR)", gosend: "GoSend", grabexpress: "GrabExpress" };
+/** The courier name as the admin typed it, without the characters that would break the "[Ongkir name: Rp …]" note. */
+export function courierName(v: unknown): string {
+  const t = String(v ?? "");
+  return Object.hasOwn(CUSTOM_COURIERS, t) ? CUSTOM_COURIERS[t] : t.replace(/[\[\]<>:\s]+/g, " ").trim().slice(0, 40).trim();
+}
+/** The orders table only accepts four courier codes. Any other courier is stored as "gosend"; the typed name is what everyone sees. */
+export const courierCode = (name: string): string =>
+  /\bjne|\bjtr\b/i.test(name) ? (/truck|jtr/i.test(name) ? "jne_trucking" : "jne_regular") : /grab/i.test(name) ? "grabexpress" : "gosend";
 /** The courier and amount typed by the admin, or null when either is missing or not valid. */
 export function customShipping(chosen: Record<string, unknown> | null): ShippingService | null {
-  const code = String(chosen?.courier ?? ""), price = Number(chosen?.price);
-  if (!Object.hasOwn(CUSTOM_COURIERS, code) || !Number.isInteger(price) || price < 1 || price > MAX_CUSTOM_FEE) return null;
-  return { courier: code, service: "custom", name: CUSTOM_COURIERS[code], price, eta: "", eta_range: "", eta_unit: "", code };
+  const name = courierName(chosen?.courier), price = Number(chosen?.price);
+  if (!name || !Number.isInteger(price) || price < 1 || price > MAX_CUSTOM_FEE) return null;
+  const code = courierCode(name);
+  return { courier: code, service: "custom", name, price, eta: "", eta_range: "", eta_unit: "", code };
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Creates or updates the admin's own open cart. A cart that already became an order is never changed. */
@@ -870,7 +879,7 @@ Deno.serve(async (req: Request) => {
       await storeCart(supabaseUrl, serviceKey, String(payload.cart_id), m.uid, {
         customer_name: text(payload.customer_name, 80), phone: text(payload.phone, 22), address: pickup ? "" : text(payload.address, 500), items: lines,
         subtotal, discounts_enabled: !off, discount_percent: tier.percent, discount: tier.amount,
-        courier: pickup ? "Self pickup" : custom ? CUSTOM_COURIERS[String(d.courier)] ?? "" : text(d?.name, 60), delivery_custom: !pickup && custom,
+        courier: pickup ? "Self pickup" : custom ? courierName(d.courier) : text(d?.name, 60), delivery_custom: !pickup && custom,
         delivery_fee: fee, shipping_discount: shipDisc, total: orderTotal(subtotal, tier.amount, fee ?? 0, shipDisc),
       });
       return json({ ok: true });
@@ -1055,7 +1064,7 @@ Deno.serve(async (req: Request) => {
     }
     const customShip = wantsCustom ? customShipping(payload.shipping) : null;
     if (wantsCustom && !customShip) {
-      const msg = "Choose a courier and enter the delivery amount.";
+      const msg = "Enter the courier and the delivery amount.";
       return json({ error: msg, reason: "custom_delivery", detail: msg, v: VERSION }, 400);
     }
     const discountsOff = shopAdmin && payload.discounts_off === true;

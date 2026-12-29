@@ -20,9 +20,9 @@
 
   /* Shop admin only (the server checks this again): any courier with an amount typed by hand. */
   const CUSTOM_COPY = {
-    en: ["Custom delivery", "Choose the courier and type the amount yourself", "Courier", "Choose a courier…", "Amount (Rp)", "Enter an amount from Rp 1 to Rp 10.000.000."],
-    id: ["Ongkir custom", "Pilih kurir dan isi nominalnya sendiri", "Kurir", "Pilih kurir…", "Nominal (Rp)", "Isi nominal dari Rp 1 sampai Rp 10.000.000."],
-    ru: ["Своя доставка", "Выберите курьера и введите сумму вручную", "Курьер", "Выберите курьера…", "Сумма (Rp)", "Введите сумму от Rp 1 до Rp 10.000.000."]
+    en: ["Custom delivery", "Type the courier and the amount yourself", "Courier", "Frozen items cannot be sent by JNE.", "Amount (Rp)", "Enter an amount from Rp 1 to Rp 10.000.000."],
+    id: ["Ongkir custom", "Ketik kurir dan nominalnya sendiri", "Kurir", "Produk beku tidak bisa dikirim dengan JNE.", "Nominal (Rp)", "Isi nominal dari Rp 1 sampai Rp 10.000.000."],
+    ru: ["Своя доставка", "Введите курьера и сумму вручную", "Курьер", "Замороженные товары нельзя отправить через JNE.", "Сумма (Rp)", "Введите сумму от Rp 1 до Rp 10.000.000."]
   };
   const CUSTOM_MAX = 10000000;
   const isAdmin = () => !!(window.NLB2B && window.NLB2B.isAdmin && window.NLB2B.isAdmin());
@@ -84,27 +84,25 @@
   const customBox = document.createElement("div");
   customBox.className = "ship-custom";
   customBox.hidden = true;
-  customBox.innerHTML = '<label><span></span><select data-custom-courier required><option value=""></option>' +
-    Object.keys(MANUAL).map(k => '<option value="' + k + '">' + esc(MANUAL[k].label) + "</option>").join("") + "</select></label>" +
+  customBox.innerHTML = '<label><span></span><input data-custom-courier type="text" autocomplete="off" maxlength="40" required></label>' +
     '<label><span></span><input data-custom-amount type="text" inputmode="numeric" autocomplete="off" maxlength="13" required></label>';
   box.insertAdjacentElement("afterend", customBox);
-  const customCourier = customBox.querySelector("select"), customAmount = customBox.querySelector("input");
+  const customCourier = customBox.querySelector("[data-custom-courier]"), customAmount = customBox.querySelector("[data-custom-amount]");
+  const customName = () => customCourier.value.replace(/[\[\]<>:\s]+/g, " ").trim(); // same clean-up as the server
   const customPrice = () => Number(customAmount.value.replace(/\D/g, "")) || 0;
   function customOption() {
-    const w = CUSTOM_COPY[lang] || CUSTOM_COPY.en, m = MANUAL[customCourier.value], price = customPrice();
+    const w = CUSTOM_COPY[lang] || CUSTOM_COPY.en, name = customName(), price = customPrice();
     const o = { value: "custom", title: w[0], meta: w[1] };
-    if (m && price >= 1 && price <= CUSTOM_MAX) { o.price = price; o.live = { courier: customCourier.value, service: "custom", code: m.code, name: m.label, price }; }
+    if (name && price >= 1 && price <= CUSTOM_MAX) { o.price = price; o.live = { courier: name, service: "custom", name, price }; }
     return o;
   }
   function renderCustom() {
     const w = CUSTOM_COPY[lang] || CUSTOM_COPY.en, show = isAdmin() && state.selected === "custom" && !isPickup();
-    const frozen = frozenItems().length > 0;
-    [...customCourier.options].forEach(o => { o.disabled = frozen && /^jne/.test(o.value); }); // frozen / chilled: no JNE
-    if (customCourier.selectedOptions[0] && customCourier.selectedOptions[0].disabled) customCourier.value = "";
     customBox.hidden = !show;
     customCourier.disabled = customAmount.disabled = !show; // hidden fields must not block the form
     const labels = customBox.querySelectorAll("label > span");
-    labels[0].textContent = w[2]; labels[1].textContent = w[4]; customCourier.options[0].textContent = w[3];
+    labels[0].textContent = w[2]; labels[1].textContent = w[4];
+    customCourier.setCustomValidity(customCourier.value && !customName() ? w[2] : frozenItems().length && /\bjne|\bjtr\b/i.test(customName()) ? w[3] : "");
     const price = customPrice();
     customAmount.setCustomValidity(customAmount.value && (price < 1 || price > CUSTOM_MAX) ? w[5] : "");
   }
@@ -305,7 +303,7 @@
       const o = selectedOption();
       if (!o) return {};
       const pin = state.coords && isBali() ? { latitude: state.coords.lat, longitude: state.coords.lng } : {};
-      if (o.live && o.live.service === "custom") return { preferred_courier: o.live.code, shipping: { courier: o.live.courier, service: "custom", name: o.live.name, price: o.live.price }, ...pin };
+      if (o.live && o.live.service === "custom") return { shipping: { courier: o.live.courier, service: "custom", name: o.live.name, price: o.live.price }, ...pin };
       if (!o.live && o.value === "custom") return {};
       if (o.live) return { preferred_courier: o.live.code, shipping: { courier: o.live.courier, service: o.live.service, price: o.live.price }, ...pin };
       return { preferred_courier: MANUAL[o.value.split(":")[1]].code, ...pin };
@@ -314,7 +312,7 @@
     current() {
       const o = isPickup() ? null : selectedOption();
       if (!o) return null;
-      if (o.value === "custom") return { service: "custom", courier: customCourier.value, price: customPrice() };
+      if (o.value === "custom") return { service: "custom", courier: customName(), price: customPrice() };
       return { name: o.title, ...(o.live ? { price: o.live.price } : {}) };
     },
     refresh: () => fetchRates(false),
