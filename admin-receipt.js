@@ -127,6 +127,7 @@
   const panel = document.createElement("section");
   panel.className = "receipt-panel";
   function paperSel() { return Number(store.get("nl-receipt-paper", "58")) === 80 ? 80 : 58; }
+  const canShareFiles = () => !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([new Blob(["x"])], "x.png", { type: "image/png" })] }));
   async function refresh() {
     if (!current) return;
     const o = current.order, paid = String(o.payment_status) === "paid";
@@ -135,14 +136,14 @@
       return;
     }
     const cashier = store.get("nl-receipt-cashier", "TIA");
-    const canShare = !!(navigator.canShare && window.File && navigator.canShare({ files: [new File([new Blob(["x"])], "x.png", { type: "image/png" })] }));
-    panel.innerHTML = '<h3>🧾 Printable receipt <small>paid ✓</small></h3>' +
+    const canShare = canShareFiles();
+    panel.innerHTML = '<div class="receipt-side"><h3>🧾 Printable receipt <small>paid ✓</small></h3>' +
       '<div class="receipt-controls"><label>Paper<select data-r-paper><option value="58"' + (paperSel() === 58 ? " selected" : "") + '>58 mm</option><option value="80"' + (paperSel() === 80 ? " selected" : "") + '>80 mm</option></select></label>' +
       '<label>Cashier<input data-r-cashier maxlength="20" value="' + esc(cashier) + '"></label></div>' +
       '<div class="receipt-actions">' + (onComputer ? '<button type="button" class="btn primary" data-r-direct>🧾 Print to shop printer</button>' : "") + '<button type="button" class="btn ' + (onComputer ? "light" : "primary") + '" data-r-print>🖨 Print…</button><button type="button" class="btn light" data-r-download>⬇ Download image</button>' +
       (canShare ? '<button type="button" class="btn light" data-r-share>📤 Share to printer app</button>' : "") + "</div>" +
       '<p class="receipt-note" data-r-status role="status" hidden></p>' +
-      '<p class="receipt-note">Bluetooth receipt printer on your phone: tap <b>' + (canShare ? "Share to printer app" : "Download image") + '</b> and choose the printer\'s app (for example RawBT on Android, or your printer\'s own app on iPhone). On the shop Mac, use <b>Print to shop printer</b>.</p>' +
+      '<p class="receipt-note">Bluetooth receipt printer on your phone: tap <b>' + (canShare ? "Share to printer app" : "Download image") + '</b> and choose the printer\'s app (for example RawBT on Android, or your printer\'s own app on iPhone). On the shop Mac, use <b>Print to shop printer</b>.</p></div>' +
       '<div class="receipt-preview" data-r-preview><p class="receipt-note">Preparing receipt…</p></div>';
     await build();
   }
@@ -156,8 +157,7 @@
     const pv = panel.querySelector("[data-r-preview]");
     if (pv) pv.innerHTML = '<img alt="Receipt preview" src="' + current.url + '">';
   }
-  function print() {
-    if (!current || !current.url) return;
+  function print(url, name) {
     const mm = paperSel(), old = document.getElementById("receipt-print-frame");
     if (old) old.remove();
     const f = document.createElement("iframe");
@@ -165,7 +165,7 @@
     document.body.appendChild(f);
     const w = mm === 58 ? 48 : 72; // printable width
     f.contentDocument.open();
-    f.contentDocument.write('<!doctype html><html><head><title>' + esc(current.name.replace(/\.png$/, "")) + '</title><style>@page{size:' + mm + 'mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:' + w + 'mm;margin:0 auto}</style></head><body><img src="' + current.url + '"></body></html>');
+    f.contentDocument.write('<!doctype html><html><head><title>' + esc(name.replace(/\.png$/, "")) + '</title><style>@page{size:' + mm + 'mm auto;margin:0}html,body{margin:0;padding:0;background:#fff}img{display:block;width:' + w + 'mm;margin:0 auto}</style></head><body><img src="' + url + '"></body></html>');
     f.contentDocument.close();
     const img = f.contentDocument.querySelector("img");
     const go = () => { f.contentWindow.focus(); f.contentWindow.print(); };
@@ -176,12 +176,12 @@
   const isSafari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
   const onComputer = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
   /** Receipt canvas → 576 dots per line, 1 bit per dot, blank rows at the end removed. */
-  function toRaster(canvas) {
-    const W = PAPER[80].dots, inner = W - 16, h = Math.round(canvas.height * inner / canvas.width);
+  function toRaster(canvas, full) { // full: already drawn for the whole paper width (barcodes must not be resized)
+    const W = PAPER[80].dots, inner = full ? W : W - 16, h = Math.round(canvas.height * inner / canvas.width);
     const c = document.createElement("canvas"); c.width = W; c.height = h;
     const g = c.getContext("2d", { willReadFrequently: true });
     g.fillStyle = "#fff"; g.fillRect(0, 0, W, h);
-    g.imageSmoothingQuality = "high"; g.drawImage(canvas, 8, 0, inner, h);
+    g.imageSmoothingQuality = "high"; g.drawImage(canvas, (W - inner) / 2, 0, inner, h);
     const px = g.getImageData(0, 0, W, h).data, out = new Uint8Array(W / 8 * h);
     let last = -1;
     for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < W; x++, p += 4) {
@@ -212,15 +212,13 @@
       close: () => w.close()
     };
   }
-  async function printDirect(btn) {
-    if (!current || btn.disabled) return;
-    const status = panel.querySelector("[data-r-status]"), say = t => { status.hidden = false; status.textContent = t; };
+  async function printDirect(btn, say, makeCanvas, full) {
+    if (btn.disabled) return;
     btn.disabled = true; say("Printing…");
     let win = null;
     try {
       if (isSafari && !(win = openPrintWindow())) { say("Safari blocked the print window. Allow pop-ups for this website (Safari → Settings → Websites → Pop-up Windows), then try again."); return; } // must open right at the click
-      const cashier = panel.querySelector("[data-r-cashier]").value.trim();
-      const raster = toRaster(await render(receiptData(current.order, current.rows), 80, cashier));
+      const raster = toRaster(await makeCanvas(), full);
       if (win) { const res = await win.send(raster); say(res.ok ? "Sent to the printer ✓" : res.error); return; }
       let r;
       try { r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: raster }); }
@@ -230,26 +228,27 @@
     } catch (e) { if (win) win.close(); say("The receipt could not be prepared: " + e.message); }
     finally { setTimeout(() => { btn.disabled = false; }, 3000); } // no accidental second copy
   }
-  function download() {
-    if (!current || !current.url) return;
-    const a = document.createElement("a"); a.href = current.url; a.download = current.name; document.body.appendChild(a); a.click(); a.remove();
+  function download(url, name) {
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   }
-  async function share() {
-    if (!current || !current.blob) return;
-    const file = new File([current.blob], current.name, { type: "image/png" });
-    try { await navigator.share({ files: [file], title: current.name }); } catch (e) { if (e && e.name !== "AbortError") download(); }
+  async function share(blob, name) {
+    const file = new File([blob], name, { type: "image/png" });
+    try { await navigator.share({ files: [file], title: name }); }
+    catch (e) { if (e && e.name !== "AbortError") { const u = URL.createObjectURL(blob); download(u, name); setTimeout(() => URL.revokeObjectURL(u), 60000); } }
   }
   panel.addEventListener("click", e => {
-    const direct = e.target.closest("[data-r-direct]"); if (direct) printDirect(direct);
-    if (e.target.closest("[data-r-print]")) print();
-    if (e.target.closest("[data-r-download]")) download();
-    if (e.target.closest("[data-r-share]")) share();
+    const direct = e.target.closest("[data-r-direct]"), status = panel.querySelector("[data-r-status]");
+    if (direct && current) printDirect(direct, t => { status.hidden = false; status.textContent = t; }, () => render(receiptData(current.order, current.rows), 80, panel.querySelector("[data-r-cashier]").value.trim()));
+    if (!current || !current.url) return;
+    if (e.target.closest("[data-r-print]")) print(current.url, current.name);
+    if (e.target.closest("[data-r-download]")) download(current.url, current.name);
+    if (e.target.closest("[data-r-share]")) share(current.blob, current.name);
   });
   let t = 0;
   panel.addEventListener("input", e => {
     if (e.target.matches("[data-r-cashier]")) { store.set("nl-receipt-cashier", e.target.value.trim()); clearTimeout(t); t = setTimeout(build, 300); }
   });
-  panel.addEventListener("change", e => { if (e.target.matches("[data-r-paper]")) { store.set("nl-receipt-paper", e.target.value); build(); } });
+  panel.addEventListener("change", e => { if (e.target.matches("[data-r-paper]")) { store.set("nl-receipt-paper", e.target.value); build(); content.dispatchEvent(new CustomEvent("nl-paper")); } });
 
   /* Item rows that are still at the normal price (B2B / promo orders): make the order table add up. */
   function fixTable(o, rows) {
@@ -263,6 +262,8 @@
     }
   }
 
+  // Enter in a receipt or label field must not save and close the order.
+  content.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".receipt-panel input")) { e.preventDefault(); e.target.blur(); } });
   let seq = 0;
   new MutationObserver(async () => {
     if (content.contains(panel) || !content.querySelector("table")) return;
@@ -271,6 +272,7 @@
     const id = ++seq;
     content.appendChild(panel);
     panel.innerHTML = "";
+    content.dispatchEvent(new CustomEvent("nl-order-open", { detail: o })); // admin-shipping-label.js
     let rows = [];
     try { const { data } = await db.from("store_order_items").select("*").eq("order_id", o.id); rows = data || []; } catch (e) {}
     if (id !== seq) return;
@@ -279,5 +281,5 @@
     refresh();
   }).observe(content, { childList: true });
 
-  window.NLReceipt = { receiptData, render };
+  window.NLReceipt = { receiptData, render, print, printDirect, download, share, canShare: canShareFiles, onComputer, paper: paperSel };
 })();
