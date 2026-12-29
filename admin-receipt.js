@@ -172,7 +172,8 @@
     if (img.complete) setTimeout(go, 50); else img.onload = go;
   }
   /* ---------- shop receipt printer (80 mm), through the print helper on the shop Mac ---------- */
-  const HELPER = "http://127.0.0.1:9123/print";
+  const HELPER = "http://127.0.0.1:9123";
+  const isSafari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
   const onComputer = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
   /** Receipt canvas → 576 dots per line, 1 bit per dot, blank rows at the end removed. */
   function toRaster(canvas) {
@@ -188,19 +189,45 @@
     }
     return out.slice(0, (last + 1) * W / 8);
   }
+  /** Safari blocks https pages from calling the helper, so the helper's own small window prints the receipt. */
+  function openPrintWindow() {
+    const w = window.open(HELPER + "/window", "nl-print", "popup,width=380,height=170");
+    if (!w) return null;
+    let ready, done;
+    const isReady = new Promise(r => { ready = r; }), isDone = new Promise(r => { done = r; });
+    const listen = e => {
+      if (e.source !== w || e.origin !== HELPER || !e.data) return;
+      if (e.data.nlPrint === "ready") ready(true);
+      if (e.data.nlPrint === "done") done(e.data);
+    };
+    window.addEventListener("message", listen);
+    return {
+      async send(raster) {
+        try {
+          if (!await Promise.race([isReady, new Promise(r => setTimeout(r, 8000, false))])) { w.close(); return { ok: false, error: "The print helper on this Mac did not answer. Restart the Mac and try again." }; }
+          w.postMessage(raster.buffer, HELPER);
+          return await Promise.race([isDone, new Promise(r => setTimeout(r, 60000, { ok: false, error: "No answer from the printer. Check the paper before printing again." }))]);
+        } finally { window.removeEventListener("message", listen); }
+      },
+      close: () => w.close()
+    };
+  }
   async function printDirect(btn) {
     if (!current || btn.disabled) return;
     const status = panel.querySelector("[data-r-status]"), say = t => { status.hidden = false; status.textContent = t; };
     btn.disabled = true; say("Printing…");
+    let win = null;
     try {
+      if (isSafari && !(win = openPrintWindow())) { say("Safari blocked the print window. Allow pop-ups for this website (Safari → Settings → Websites → Pop-up Windows), then try again."); return; } // must open right at the click
       const cashier = panel.querySelector("[data-r-cashier]").value.trim();
       const raster = toRaster(await render(receiptData(current.order, current.rows), 80, cashier));
+      if (win) { const res = await win.send(raster); say(res.ok ? "Sent to the printer ✓" : res.error); return; }
       let r;
-      try { r = await fetch(HELPER, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: raster }); }
-      catch (e) { say("The print helper can't be reached. Use Chrome on the shop Mac, and if Chrome asks to access this device or local network, choose Allow."); return; }
+      try { r = await fetch(HELPER + "/print", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: raster }); }
+      catch (e) { say("The print helper can't be reached. Use the shop Mac, and if the browser asks to access this device or local network, choose Allow."); return; }
       const res = await r.json().catch(() => ({}));
       say(r.ok ? "Sent to the printer ✓" : res.error || "The receipt could not be printed.");
-    } catch (e) { say("The receipt could not be prepared: " + e.message); }
+    } catch (e) { if (win) win.close(); say("The receipt could not be prepared: " + e.message); }
     finally { setTimeout(() => { btn.disabled = false; }, 3000); } // no accidental second copy
   }
   function download() {
