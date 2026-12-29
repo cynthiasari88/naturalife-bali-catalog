@@ -28,7 +28,7 @@
     const data = {
       items: list, customer_name: addr.name || "", phone: addr.phone || "", address: [addr.address, addr.city, addr.postal_code].filter(Boolean).join(", "),
       fulfillment: window.NLFulfillment && window.NLFulfillment.isPickup() ? "pickup" : "delivery",
-      delivery: window.NLShipping.current(), discounts_off: window.NLVoucher.discountsOff()
+      delivery: window.NLShipping.current(), ...window.NLVoucher.payload()
     };
     const key = JSON.stringify(data);
     if (id && key === last) return;

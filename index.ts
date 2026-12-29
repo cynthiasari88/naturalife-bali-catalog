@@ -13,7 +13,7 @@ const SOLID_CONTAINER_FACTOR = 1.05; // g / kg products: bag or box (1 kg → 1.
 const PACKING_BASE_GRAMS = 250; // carton box + tape per parcel
 const PACKING_PERCENT = 5; // bubble wrap and filler, grows with the parcel
 const BITESHIP_RATES_URL = "https://api.biteship.com/v1/rates/couriers";
-const VERSION = "admin-2";
+const VERSION = "admin-3";
 /* Member Exclusives (members only, on the products total before shipping). Highest tier first. */
 const MEMBER_TIERS: Array<[number, number]> = [[500000, 15], [200000, 10], [90000, 5]];
 const MEMBER_SHIPPING_DISCOUNT = 2000; // per transaction, never more than the shipping fee
@@ -739,6 +739,20 @@ export function memberDiscount(subtotal: number): { percent: number; amount: num
   const tier = MEMBER_TIERS.find(([min]) => subtotal >= min);
   return tier ? { percent: tier[1], amount: Math.round(subtotal * tier[1] / 100) } : { percent: 0, amount: 0 };
 }
+type Deals = { percent: number | null; shipping: boolean };
+/** Discounts the shop admin picked for one order: a percentage (null = automatic by total, 0 = none) and the shipping discount.
+    Returns null when the choice is not valid. "discounts_off" comes from shop pages opened before the options were clickable. */
+export function chosenDeals(payload: Record<string, any>): Deals | null {
+  if (payload.discounts_off === true) return { percent: 0, shipping: false };
+  const d = payload.deals;
+  if (d == null) return { percent: null, shipping: true };
+  const percent = d.percent ?? null;
+  if (typeof d !== "object" || typeof d.shipping !== "boolean" || (percent !== null && percent !== 0 && !MEMBER_TIERS.some(([, p]) => p === percent))) return null;
+  return { percent, shipping: d.shipping };
+}
+/** The percentage discount for these choices. The admin may pick any tier, also below its minimum. */
+export const dealDiscount = (deals: Deals, subtotal: number): { percent: number; amount: number } =>
+  deals.percent === null ? memberDiscount(subtotal) : { percent: deals.percent, amount: Math.round(subtotal * deals.percent / 100) };
 /** Discounts recorded on an order: "[Member discount 10%: -Rp 20.000]" and "[Member shipping discount: -Rp 2.000]". */
 export function memberFromNotes(text: unknown): { percent: number; discount: number; shipping: number } {
   const t = String(text ?? "");
@@ -869,16 +883,17 @@ Deno.serve(async (req: Request) => {
       try { cleanItems(payload.items); } catch (_) { return json({ ok: false, error: "invalid_items" }, 400); }
       const lines = await cartLines(supabaseUrl, serviceKey, m, payload.items);
       const subtotal = lines.reduce((sum, l) => sum + l.line_total, 0);
-      const off = payload.discounts_off === true, pickup = payload.fulfillment === "pickup";
+      const deals = chosenDeals(payload), pickup = payload.fulfillment === "pickup";
+      if (!deals) return json({ ok: false, error: "invalid_deals" }, 400);
       const d = payload.delivery && typeof payload.delivery === "object" ? payload.delivery : null;
       const custom = d?.service === "custom", cs = custom ? customShipping(d) : null;
       const fee = pickup ? 0 : custom ? cs?.price ?? null : Number.isInteger(d?.price) && d.price > 0 && d.price <= MAX_CUSTOM_FEE ? d.price : null;
-      const tier = off ? { percent: 0, amount: 0 } : memberDiscount(subtotal);
-      const shipDisc = off || pickup || !fee ? 0 : Math.min(MEMBER_SHIPPING_DISCOUNT, fee);
+      const tier = dealDiscount(deals, subtotal);
+      const shipDisc = !deals.shipping || pickup || !fee ? 0 : Math.min(MEMBER_SHIPPING_DISCOUNT, fee);
       const text = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
       await storeCart(supabaseUrl, serviceKey, String(payload.cart_id), m.uid, {
         customer_name: text(payload.customer_name, 80), phone: text(payload.phone, 22), address: pickup ? "" : text(payload.address, 500), items: lines,
-        subtotal, discounts_enabled: !off, discount_percent: tier.percent, discount: tier.amount,
+        subtotal, discounts_enabled: deals.percent !== 0 || (deals.shipping && !pickup), discount_percent: tier.percent, discount: tier.amount,
         courier: pickup ? "Self pickup" : custom ? courierName(d.courier) : text(d?.name, 60), delivery_custom: !pickup && custom,
         delivery_fee: fee, shipping_discount: shipDisc, total: orderTotal(subtotal, tier.amount, fee ?? 0, shipDisc),
       });
@@ -1058,7 +1073,7 @@ Deno.serve(async (req: Request) => {
     const member = await readMemberToken(serviceKey, payload.member_token);
     const shopAdmin = isShopAdmin(member);
     const wantsCustom = payload.fulfillment !== "pickup" && payload.shipping?.service === "custom";
-    if ((wantsCustom || payload.discounts_off === true) && !shopAdmin) {
+    if ((wantsCustom || payload.discounts_off === true || payload.deals != null) && !shopAdmin) {
       const msg = "Custom delivery and discount settings are for the shop admin. Please sign in again.";
       return json({ error: msg, reason: "admin_only", detail: msg, v: VERSION }, 403);
     }
@@ -1067,7 +1082,11 @@ Deno.serve(async (req: Request) => {
       const msg = "Enter the courier and the delivery amount.";
       return json({ error: msg, reason: "custom_delivery", detail: msg, v: VERSION }, 400);
     }
-    const discountsOff = shopAdmin && payload.discounts_off === true;
+    const deals = chosenDeals(payload);
+    if (!deals) {
+      const msg = "The chosen discount is not valid. Please choose it again.";
+      return json({ error: msg, reason: "deals", detail: msg, v: VERSION }, 400);
+    }
     const savedCartId = shopAdmin && UUID_RE.test(String(payload.saved_cart_id ?? "")) ? String(payload.saved_cart_id) : "";
 
     // Self pickup: no courier, no delivery fee, no address needed.
@@ -1112,7 +1131,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     if (member) payload.delivery_instructions = [String(payload.delivery_instructions ?? "").trim(), `[Member: ${member.name} <${member.email}>]`].filter(Boolean).join("\n");
-    for (const k of ["shipping", "fulfillment", "pickup_time", "action", "proof", "payment_confirmed", "reported_amount", "latitude", "longitude", "voucher_code", "member_token", "discounts_off", "saved_cart_id"]) delete payload[k];
+    for (const k of ["shipping", "fulfillment", "pickup_time", "action", "proof", "payment_confirmed", "reported_amount", "latitude", "longitude", "voucher_code", "member_token", "discounts_off", "deals", "saved_cart_id"]) delete payload[k];
     const pinLink = pin ? `https://maps.google.com/?q=${pin.lat},${pin.lng}` : "";
     if (shipping) {
       payload.preferred_courier = shipping.code;
@@ -1121,7 +1140,8 @@ Deno.serve(async (req: Request) => {
       payload.delivery_instructions = [line, String(payload.delivery_instructions ?? "").trim()].filter(Boolean).join("\n");
     }
     if (pin) payload.delivery_instructions = [String(payload.delivery_instructions ?? "").trim(), `[Pin lokasi: ${pinLink}]`].filter(Boolean).join("\n");
-    const adminLine = [customShip ? `custom delivery ${customShip.name} ${rupiah(customShip.price)}` : "", discountsOff ? "discounts off" : ""].filter(Boolean).join(", ");
+    const dealNotes = [deals.percent === null ? "" : deals.percent ? `${deals.percent}% discount chosen` : "no member discount", deals.shipping || pickup ? "" : "no shipping discount"].filter(Boolean);
+    const adminLine = [customShip ? `custom delivery ${customShip.name} ${rupiah(customShip.price)}` : "", ...dealNotes].filter(Boolean).join(", ");
     if (adminLine) payload.delivery_instructions = [String(payload.delivery_instructions ?? "").trim(), `[Admin order: ${adminLine}]`].filter(Boolean).join("\n");
     if (!pickup) {
       const frozen = await instantOnlyInCart(supabaseUrl, serviceKey, payload.items);
@@ -1211,9 +1231,9 @@ Deno.serve(async (req: Request) => {
 
     const subtotal = Number(order.subtotal) - promo.saving;
     const deliveryFee = shipping ? shipping.price : 0;
-    const tier = member && !discountsOff ? memberDiscount(subtotal) : { percent: 0, amount: 0 };
+    const tier = member ? dealDiscount(deals, subtotal) : { percent: 0, amount: 0 };
     const discount = tier.amount;
-    const shipDisc = member && !pickup && !discountsOff ? MEMBER_SHIPPING_DISCOUNT : 0; // applied to the fee (now, or when admin confirms it)
+    const shipDisc = member && !pickup && deals.shipping ? MEMBER_SHIPPING_DISCOUNT : 0; // applied to the fee (now, or when admin confirms it)
     const shipDiscNow = Math.min(shipDisc, deliveryFee);
     const total = orderTotal(subtotal, discount, deliveryFee, shipDisc);
     const voucherLine = [
@@ -1249,7 +1269,7 @@ Deno.serve(async (req: Request) => {
         const lines = await cartLines(supabaseUrl, serviceKey, member, payload.items);
         await storeCart(supabaseUrl, serviceKey, savedCartId, member.uid, {
           status: "ordered", order_number: String(order.order_number), customer_name: String(payload.customer_name ?? "").slice(0, 80), phone: String(payload.phone ?? "").slice(0, 22),
-          address: pickup ? "" : String(payload.address ?? "").slice(0, 500), items: lines, subtotal, discounts_enabled: !discountsOff, discount_percent: tier.percent, discount,
+          address: pickup ? "" : String(payload.address ?? "").slice(0, 500), items: lines, subtotal, discounts_enabled: deals.percent !== 0 || (deals.shipping && !pickup), discount_percent: tier.percent, discount,
           courier: pickup ? "Self pickup" : shipping?.name ?? String(payload.preferred_courier ?? ""), delivery_custom: !!customShip,
           delivery_fee: shipping || pickup ? deliveryFee : null, shipping_discount: shipDiscNow, total,
         });
@@ -1273,7 +1293,7 @@ Deno.serve(async (req: Request) => {
         : promo.saving ? `🏷 Promo: -${rupiah(promo.saving)}\n   ${promo.lines.map(esc).join("\n   ")}` : null,
       `Subtotal${b2b ? " (B2B prices)" : promo.saving ? " (promo prices)" : ""}: ${rupiah(subtotal)}`,
       discount ? `Member discount ${tier.percent}%: -${rupiah(discount)}` : null,
-      discountsOff ? "Member discounts: OFF (set by admin)" : null,
+      dealNotes.length ? `Set by admin: ${dealNotes.join(", ")}` : null,
       pickup ? "Delivery fee: none (self pickup)" : shipping ? `Delivery fee: ${rupiah(deliveryFee)} (${customShip ? "custom, set by admin" : "Biteship"})` : "Delivery fee: to be confirmed (customer paid products only)",
       shipDisc ? (shipping ? `Member shipping discount: -${rupiah(shipDiscNow)}` : `Member shipping discount: -${rupiah(shipDisc)} (take it off the fee when you confirm it)`) : null,
       `<b>Amount to check: ${rupiah(total)}</b>`,

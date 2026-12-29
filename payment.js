@@ -137,7 +137,7 @@
       const V = window.NLVoucher, member = !!(V && V.isMember && V.isMember());
       current = {
         discount: V ? V.discount(sub) : 0, percent: V && V.percent ? V.percent(sub) : 0,
-        shipDisc: member && !pickup && !(V.discountsOff && V.discountsOff()) ? 2000 : 0, // taken off the shipping fee (never more than the fee)
+        shipDisc: member && !pickup && V.shipDealOn() ? 2000 : 0, // taken off the shipping fee (never more than the fee)
         pickup, pickupTime: pickup ? String(payload.pickup_time || "ASAP") : "",
         payload, items, courier,
         subtotal: items.reduce((sum, i) => sum + i.line_total, 0),

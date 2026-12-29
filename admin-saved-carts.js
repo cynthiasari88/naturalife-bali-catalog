@@ -12,7 +12,7 @@
   function discounts(r) {
     if (!r.discounts_enabled) return "Off";
     const sum = Number(r.discount) + Number(r.shipping_discount);
-    return "On" + (sum ? "<br>−" + money(sum) + (r.discount_percent ? " (" + r.discount_percent + "%" + (Number(r.shipping_discount) ? " + delivery" : "") + ")" : "") : "");
+    return "On" + (sum ? "<br>−" + money(sum) + " (" + [Number(r.discount) ? r.discount_percent + "%" : "", Number(r.shipping_discount) ? "delivery" : ""].filter(Boolean).join(" + ") + ")" : "");
   }
   function render() {
     const f = filter.value, list = rows.filter(r => f === "all" || r.status === f);
