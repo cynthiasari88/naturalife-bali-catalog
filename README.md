@@ -27,6 +27,12 @@ Edge Function: `submit-store-order`
 ## Deployment
 The repository must be connected to Vercel (or another static host) before the updated storefront is publicly available. The catalog will remain empty until products are inserted into `public.store_catalog`.
 
+## Shop admin (naturalifebali@gmail.com)
+- Signed in to the shop with this account only: custom delivery (courier + amount), member discounts on/off, and automatic saved carts.
+- `submit-store-order` checks the signed member ticket (`SHOP_ADMIN_EMAIL` in `index.ts`); the browser cannot switch this on.
+- Saved carts are in `public.store_saved_carts` and shown in `admin.html` → Saved carts.
+- Deploy order: migration `20261229000000_create_store_saved_carts.sql`, then `index.ts` as the `submit-store-order` function, then the website.
+
 ## Local preview
 Open `index.html` in a browser. A live connection to the Supabase project is required for catalog and checkout functionality.
 

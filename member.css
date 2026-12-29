@@ -92,3 +92,9 @@
 .mf-biz-fields select{width:100%;padding:11px 12px;border:1px solid #ddd5c8;border-radius:10px;background:#fff;font:inherit}
 .mf-biz-note,.member-b2b-sent{font-size:12.5px;color:#6f6a62}
 .member-b2b-sent{margin:12px auto 0;max-width:440px;padding:10px 12px;border-radius:10px;background:#eef2ec;color:#244b3c}
+
+/* shop admin: discounts on / off, saved cart note */
+.checkout-dialog .form-grid label.deal-switch{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:13px;font-weight:600;color:var(--ink,#26302a);cursor:pointer}
+.checkout-dialog .form-grid label.deal-switch input{flex:none;width:18px;height:18px;margin:0;padding:0;accent-color:var(--green,#244b3c)}
+.checkout-dialog .member-deals .voucher-msg.deal-off{color:#8a4b1c}
+.checkout-dialog .cart-saved{margin:8px 0 0;font-size:12px;color:var(--muted,#78837b)}

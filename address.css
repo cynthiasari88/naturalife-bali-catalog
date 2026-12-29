@@ -122,3 +122,8 @@
 .pt-row b{font-size:20px;color:var(--ink,#2b2420)}
 .pt-day{font-size:12.5px}
 @media(max-width:420px){.pickup-when-opts{grid-template-columns:1fr}}
+
+/* shop admin: custom delivery */
+.checkout-dialog .ship-custom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px;padding:14px;border:1px solid var(--green,#244b3c);border-radius:12px;background:var(--ivory,#f6f5ef)}
+.checkout-dialog .ship-custom[hidden]{display:none}
+@media(max-width:420px){.checkout-dialog .ship-custom{grid-template-columns:1fr}}

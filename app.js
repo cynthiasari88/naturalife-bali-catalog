@@ -136,6 +136,7 @@ function renderCart() {
   }).join("") || '<p class="catalog-note">' + esc(t("empty")) + "</p>";
   $("#cart-subtotal").textContent = money(cartTotal());
   $("#checkout-subtotal").textContent = money(cartTotal());
+  document.dispatchEvent(new CustomEvent("nl-cart"));
 }
 
 function openCart(show) {
@@ -304,6 +305,7 @@ $("#checkout-form").onsubmit = async event => {
     ...(window.NLShipping ? window.NLShipping.payload() : {}),
     ...(window.NLVoucher ? window.NLVoucher.payload() : {}),
     ...(window.NLMember ? window.NLMember.payload() : {}),
+    ...(window.NLAdminCheckout ? window.NLAdminCheckout.payload() : {}),
     fulfillment_type: "delivery",
     delivery_instructions: String(data.get("delivery_notes") || "").trim(),
     payment_method: data.get("payment_method") === "QRIS" ? "qris" : "bank_transfer",

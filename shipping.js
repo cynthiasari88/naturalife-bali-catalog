@@ -18,6 +18,14 @@
     grabexpress: { label: "GrabExpress", code: "grabexpress", bali: true }
   };
 
+  /* Shop admin only (the server checks this again): any courier with an amount typed by hand. */
+  const CUSTOM_COPY = {
+    en: ["Custom delivery", "Choose the courier and type the amount yourself", "Courier", "Choose a courier…", "Amount (Rp)", "Enter an amount from Rp 1 to Rp 10.000.000."],
+    id: ["Ongkir custom", "Pilih kurir dan isi nominalnya sendiri", "Kurir", "Pilih kurir…", "Nominal (Rp)", "Isi nominal dari Rp 1 sampai Rp 10.000.000."],
+    ru: ["Своя доставка", "Выберите курьера и введите сумму вручную", "Курьер", "Выберите курьера…", "Сумма (Rp)", "Введите сумму от Rp 1 до Rp 10.000.000."]
+  };
+  const CUSTOM_MAX = 10000000;
+  const isAdmin = () => !!(window.NLB2B && window.NLB2B.isAdmin && window.NLB2B.isAdmin());
   let lang = (document.getElementById("language") || {}).value || "en";
   const c = k => (COPY[lang] || COPY.en)[k];
   const esc = v => String(v ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -69,8 +77,49 @@
       const meta = state.status === "ready" && state.instant ? (state.coords ? c("instantUnavailable") : c("pinForPrice")) : c("baliOnly") + " · " + c("confirm");
       ["gosend", "grabexpress"].forEach(k => list.push({ value: "manual:" + k, title: MANUAL[k].label, meta }));
     }
+    if (isAdmin()) list.push(customOption());
     return list;
   }
+
+  const customBox = document.createElement("div");
+  customBox.className = "ship-custom";
+  customBox.hidden = true;
+  customBox.innerHTML = '<label><span></span><select data-custom-courier required><option value=""></option>' +
+    Object.keys(MANUAL).map(k => '<option value="' + k + '">' + esc(MANUAL[k].label) + "</option>").join("") + "</select></label>" +
+    '<label><span></span><input data-custom-amount type="text" inputmode="numeric" autocomplete="off" maxlength="13" required></label>';
+  box.insertAdjacentElement("afterend", customBox);
+  const customCourier = customBox.querySelector("select"), customAmount = customBox.querySelector("input");
+  const customPrice = () => Number(customAmount.value.replace(/\D/g, "")) || 0;
+  function customOption() {
+    const w = CUSTOM_COPY[lang] || CUSTOM_COPY.en, m = MANUAL[customCourier.value], price = customPrice();
+    const o = { value: "custom", title: w[0], meta: w[1] };
+    if (m && price >= 1 && price <= CUSTOM_MAX) { o.price = price; o.live = { courier: customCourier.value, service: "custom", code: m.code, name: m.label, price }; }
+    return o;
+  }
+  function renderCustom() {
+    const w = CUSTOM_COPY[lang] || CUSTOM_COPY.en, show = isAdmin() && state.selected === "custom" && !isPickup();
+    const frozen = frozenItems().length > 0;
+    [...customCourier.options].forEach(o => { o.disabled = frozen && /^jne/.test(o.value); }); // frozen / chilled: no JNE
+    if (customCourier.selectedOptions[0] && customCourier.selectedOptions[0].disabled) customCourier.value = "";
+    customBox.hidden = !show;
+    customCourier.disabled = customAmount.disabled = !show; // hidden fields must not block the form
+    const labels = customBox.querySelectorAll("label > span");
+    labels[0].textContent = w[2]; labels[1].textContent = w[4]; customCourier.options[0].textContent = w[3];
+    const price = customPrice();
+    customAmount.setCustomValidity(customAmount.value && (price < 1 || price > CUSTOM_MAX) ? w[5] : "");
+  }
+  customBox.addEventListener("input", () => {
+    const price = customPrice();
+    customAmount.value = customAmount.value.replace(/\D/g, "") ? price.toLocaleString("id-ID") : "";
+    renderCustom();
+    const o = customOption(), radio = box.querySelector('input[value="custom"]');
+    if (radio) radio.closest("label").querySelector(".ship-price").textContent = o.live ? fmt(o.price) : "—";
+    totals();
+  });
+  const optionsHtml = list => '<div class="ship-options" role="radiogroup">' + list.map(o =>
+    '<label class="ship-option"><input type="radio" name="ship_option" value="' + esc(o.value) + '" required' + (o.value === state.selected ? " checked" : "") + ">" +
+    '<span class="ship-text"><strong>' + esc(o.title) + "</strong><small>" + esc(o.meta) + "</small></span>" +
+    '<span class="ship-price">' + (o.live ? esc(fmt(o.price)) : "—") + "</span></label>").join("") + "</div>";
 
   function render() {
     const legend = form.querySelector("[data-ship-title]");
@@ -90,16 +139,17 @@
       const list = options();
       if (!list.some(o => o.value === state.selected)) state.selected = "";
       if (state.status === "ready" && state.grams > 0) html += '<p class="ship-hint ship-weight">📦 ' + esc(String(c("weight") || "").replace("{kg}", (Math.ceil(state.grams / 100) / 10).toLocaleString("id-ID"))) + "</p>";
-      html += '<div class="ship-options" role="radiogroup">' + list.map(o =>
-        '<label class="ship-option"><input type="radio" name="ship_option" value="' + esc(o.value) + '" required' + (o.value === state.selected ? " checked" : "") + ">" +
-        '<span class="ship-text"><strong>' + esc(o.title) + "</strong><small>" + esc(o.meta) + "</small></span>" +
-        '<span class="ship-price">' + (o.live ? esc(fmt(o.price)) : "—") + "</span></label>").join("") + "</div>";
+      html += optionsHtml(list);
     }
+    // The admin can set a custom delivery without waiting for live rates.
+    if (isAdmin() && (state.status === "idle" || state.status === "loading")) html += optionsHtml([customOption()]);
+    if (!isAdmin() && state.selected === "custom") state.selected = "";
     const blocked = !isPickup() && !["empty", "idle", "loading"].includes(state.status) && frozenItems().length && !isBali();
     if (blocked) html += '<input class="ship-block" required tabindex="-1" aria-hidden="true">';
     box.innerHTML = html;
     if (blocked) box.querySelector(".ship-block").setCustomValidity(c("frozenOutside").replace("{items}", frozenItems().join(", ")));
     renderPin();
+    renderCustom();
     const first = box.querySelector('input[name="ship_option"]');
     if (first) first.setCustomValidity(state.selected ? "" : c("required"));
     totals();
@@ -199,7 +249,7 @@
   pinBox.hidden = true;
   pinBox.innerHTML = '<div class="ship-pin-head"><strong data-pin-title></strong><small data-pin-hint></small></div>' +
     '<button type="button" class="ship-pin-open" data-pin-open></button><div class="ship-pin-map" data-pin-map hidden></div>';
-  box.insertAdjacentElement("afterend", pinBox);
+  customBox.insertAdjacentElement("afterend", pinBox);
 
   function renderPin() {
     const show = isBali() && state.instant && (state.status === "ready" || state.status === "loading" && !!mapCtl);
@@ -255,8 +305,17 @@
       const o = selectedOption();
       if (!o) return {};
       const pin = state.coords && isBali() ? { latitude: state.coords.lat, longitude: state.coords.lng } : {};
+      if (o.live && o.live.service === "custom") return { preferred_courier: o.live.code, shipping: { courier: o.live.courier, service: "custom", name: o.live.name, price: o.live.price }, ...pin };
+      if (!o.live && o.value === "custom") return {};
       if (o.live) return { preferred_courier: o.live.code, shipping: { courier: o.live.courier, service: o.live.service, price: o.live.price }, ...pin };
       return { preferred_courier: MANUAL[o.value.split(":")[1]].code, ...pin };
+    },
+    /** What is chosen right now, for the admin's saved cart. */
+    current() {
+      const o = isPickup() ? null : selectedOption();
+      if (!o) return null;
+      if (o.value === "custom") return { service: "custom", courier: customCourier.value, price: customPrice() };
+      return { name: o.title, ...(o.live ? { price: o.live.price } : {}) };
     },
     refresh: () => fetchRates(false),
     /** Delivery pin from a pasted map link (address-paste.js). */
@@ -274,7 +333,8 @@
   form.addEventListener("nl-voucher-change", () => totals());
   form.addEventListener("change", e => { if (["province", "regency", "district", "village", "postal_code"].includes(e.target.name)) schedule(); });
   form.addEventListener("input", e => { if (e.target.name === "postal_code") schedule(); });
-  form.addEventListener("reset", () => setTimeout(() => { state = { ...state, key: "", postal: "", status: "idle", services: [], selected: "" }; render(); }, 0));
+  form.addEventListener("reset", () => setTimeout(() => { state = { ...state, key: "", postal: "", status: "idle", services: [], selected: "" }; customCourier.value = ""; customAmount.value = ""; render(); }, 0));
+  document.addEventListener("nl-b2b", render); // the server just told us whether this account is the shop admin
   const lang$ = document.getElementById("language");
   if (lang$) lang$.addEventListener("change", e => { lang = COPY[e.target.value] ? e.target.value : "en"; render(); });
   const btn = document.getElementById("checkout-button");

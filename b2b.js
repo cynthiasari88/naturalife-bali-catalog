@@ -31,8 +31,8 @@
   const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const rp = n => "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID");
 
-  let st = { status: "none", company: "", products: {} };
-  try { const c = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (c && c.t > Date.now() - MAX_AGE && c.token === token()) st = c; } catch (e) { /* ignore */ }
+  let st = { status: "none", company: "", products: {}, admin: false };
+  try { const c = JSON.parse(sessionStorage.getItem(KEY) || "null"); if (c && c.admin !== undefined && c.t > Date.now() - MAX_AGE && c.token === token()) st = c; } catch (e) { /* ignore */ }
   function token() { return window.NLMember && window.NLMember.token ? window.NLMember.token() : ""; }
   const active = () => st.status === "approved" && !!token();
 
@@ -98,22 +98,22 @@
   }
   async function refresh(force) {
     const tok = token();
-    if (!tok) { set({ status: "none", company: "", products: {} }); return; }
+    if (!tok) { set({ status: "none", company: "", products: {}, admin: false }); return; }
     if (!force && st.token === tok && st.t > Date.now() - MAX_AGE) { set(st, true); return; }
     try {
       const s = await api({ action: "member_status", member_token: tok });
       let products = {};
       if (s.b2b === "approved") { const pr = await api({ action: "b2b_prices", member_token: tok }); products = pr.products || {}; }
-      set({ status: s.b2b || "none", company: s.company || "", products, token: tok, t: Date.now() });
+      set({ status: s.b2b || "none", company: s.company || "", products, admin: s.admin === true, token: tok, t: Date.now() });
     } catch (e) { /* offline: keep what we had */ }
   }
   function set(next, quiet) {
-    const was = JSON.stringify([st.status, st.products]);
+    const was = JSON.stringify([st.status, st.products, st.admin]);
     st = { ...next };
     try { sessionStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ }
     document.documentElement.classList.toggle("is-b2b", active());
     paintBanner(); paintMenu();
-    if (!quiet || was !== JSON.stringify([st.status, st.products])) {
+    if (!quiet || was !== JSON.stringify([st.status, st.products, st.admin])) {
       if (typeof renderProducts === "function") renderProducts();
       if (typeof renderCart === "function") renderCart();
       document.dispatchEvent(new CustomEvent("nl-b2b", { detail: { status: st.status } }));
@@ -165,7 +165,7 @@
     const r = await api({ action: "b2b_apply", member_token: token(), b2b_company: company, b2b_type: f.elements.type.value }).catch(() => ({ ok: false }));
     if (!r.ok) { btn.disabled = false; f.querySelector(".member-error").textContent = "⚠️"; return; }
     f.outerHTML = '<p class="member-b2b-sent">' + esc(tx("sent")) + "</p>";
-    set({ status: r.b2b || "pending", company: r.company || company, products: {}, token: token(), t: Date.now() });
+    set({ status: r.b2b || "pending", company: r.company || company, products: {}, admin: st.admin, token: token(), t: Date.now() });
   });
   document.addEventListener("click", e => { if (e.target.closest("[data-b2b-item]") && !st.status.match(/approved|pending/)) openApply(); });
 
@@ -173,6 +173,6 @@
   if (langSel) langSel.addEventListener("change", () => { paintBanner(); paintMenu(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.status === "pending") refresh(true); }); // approved while away
 
-  window.NLB2B = { active, has, unit, nextTier, tiersTable, cardPrice, status: () => st.status, company: () => st.company, refresh, tierPrice };
+  window.NLB2B = { isAdmin: () => st.admin === true && !!token(), active, has, unit, nextTier, tiersTable, cardPrice, status: () => st.status, company: () => st.company, refresh, tierPrice };
   if (token()) { set(st, true); refresh(false); }
 })();

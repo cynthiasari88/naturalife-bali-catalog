@@ -131,13 +131,13 @@
       const ship = payload.shipping || null;
       const pickup = payload.fulfillment === "pickup";
       const chosen = form.querySelector('input[name="ship_option"]:checked');
-      const courier = pickup ? P.t(lang(), "pickup") : chosen ? ((chosen.closest("label").querySelector("strong") || {}).textContent || "") : "";
+      const courier = pickup ? P.t(lang(), "pickup") : ship && ship.name ? ship.name : chosen ? ((chosen.closest("label").querySelector("strong") || {}).textContent || "") : "";
       const items = snapshotItems();
       const sub = items.reduce((sum, i) => sum + i.line_total, 0);
       const V = window.NLVoucher, member = !!(V && V.isMember && V.isMember());
       current = {
         discount: V ? V.discount(sub) : 0, percent: V && V.percent ? V.percent(sub) : 0,
-        shipDisc: member && !pickup ? 2000 : 0, // taken off the shipping fee (never more than the fee)
+        shipDisc: member && !pickup && !(V.discountsOff && V.discountsOff()) ? 2000 : 0, // taken off the shipping fee (never more than the fee)
         pickup, pickupTime: pickup ? String(payload.pickup_time || "ASAP") : "",
         payload, items, courier,
         subtotal: items.reduce((sum, i) => sum + i.line_total, 0),
